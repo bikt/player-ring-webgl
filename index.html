@@ -16,7 +16,9 @@
 Номера видимой стороны делят окружность поровну. Выбранный трек всегда сверху.
 Между соседними неактивными номерами стоят радиальные разделители:
 перпендикулярно кольцу, по направлению к центру; по бокам активного номера их нет.
-Наведение на любой номер раскрывает названия всех треков; уход с диска скрывает их.
+Наведение на любой номер раскрывает названия всех треков. Номера, названия
+и промежуток между ними образуют общую кольцевую область: внутри неё можно
+перевести курсор на название и кликнуть; уход внутрь или наружу скрывает названия.
 Клик по номеру или названию поворачивает кольцо кратчайшим путём к верхней позиции.
 Кольцо можно тянуть мышью и пальцем. Отпускание ставит ближайший трек наверх;
 короткое перетаскивание внутри прежнего сектора не перезапускает аудио.
@@ -525,7 +527,7 @@ audio.addEventListener('timeupdate',()=>{if(loadedIndex===selectedIndex){elapsed
 for(const event of ['play','pause','ended'])audio.addEventListener(event,syncMediaState);
 audio.addEventListener('error',reportAudioError);
 loadAudio(selectedIndex);
-scene.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||progressDrag||ringDrag?.started)return;const point=pointOnRing(e);scene.classList.toggle('over-progress',progressFractionAt(point.x,point.y,viewport.centerR)!==null);if(point.radius>viewport.r*1.12)hideTitles();});
+scene.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||progressDrag||ringDrag?.started)return;const point=pointOnRing(e);scene.classList.toggle('over-progress',progressFractionAt(point.x,point.y,viewport.centerR)!==null);if(!isTrackRevealArea(point,e.target))hideTitles();});
 scene.addEventListener('pointerleave',event=>{scene.classList.remove('over-progress');if(event.pointerType==='touch'||progressDrag||ringDrag?.started)return;hideTitles();});
 hits.addEventListener('focusout',e=>{if(!hits.contains(e.relatedTarget))hideTitles();});
 hits.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTitles();e.preventDefault();}});
@@ -539,6 +541,16 @@ function pointOnRing(event) {
   const x = event.clientX - box.left - viewport.cx;
   const y = event.clientY - box.top - viewport.cy;
   return { x, y, radius:Math.hypot(x, y), angle:Math.atan2(y, x) };
+}
+
+function isTrackRevealArea(point,target){
+  // Доступные области кнопок чуть шире самих букв; они тоже удерживают список.
+  const trackButton=target instanceof Element?target.closest('.number-hit,.title-hit'):null;
+  if(trackButton&&!trackButton.hidden)return true;
+  const inner=viewport.bands?.find(band=>band.id==='titles')?.inner;
+  const outer=viewport.bands?.find(band=>band.id==='numbers')?.outer;
+  // Полосы и все зазоры между ними — непрерывный мост от номера к названию.
+  return Number.isFinite(inner)&&Number.isFinite(outer)&&point.radius>=inner&&point.radius<=outer;
 }
 
 function canStartRingDrag(event, point) {
@@ -629,6 +641,7 @@ function finishRingDrag(event, cancelled = false) {
   try {
     if (scene.hasPointerCapture(drag.pointerId)) scene.releasePointerCapture(drag.pointerId);
   } catch {}
+  if(drag.started&&event&&event.pointerType!=='touch'&&!isTrackRevealArea(pointOnRing(event),event.target))hideTitles();
 }
 
 document.addEventListener('pointerup', event => { finishProgressDrag(event); finishRingDrag(event); }, { capture:true });
