@@ -1,0 +1,1467 @@
+<!doctype html>
+<!--
+ЗАКОН СТЕНДА
+Диск смотрит на заданный диаметр центра и реальные размеры содержимого.
+Диаметр центра задаётся только ручкой панели и никогда не увеличивается автоматически.
+Если диску тесно в окне, расширяется поле.
+Кегли задаются в CSS-пикселях и не уменьшаются при нехватке места.
+Две группы набора: основной кегль — группа, активный трек, все номера,
+альбом и таймер прогресса; дополнительный — авторство с релизом, стороны,
+неактивные треки и неподвижные отметки времени. Начертание общее внутри группы.
+Оси строк — настоящие базовые линии Helvetica Neue, а не середины ячеек.
+Межстрочный шаг считается от базовой линии до базовой линии; высоты над ней
+и под ней защищают буквы от пересечений. Если набор требует больше места,
+кольцо и поле растут.
+На одной стороне не более семи треков; кнопки A и B по сторонам обложки меняют сторону.
+Номера видимой стороны делят окружность поровну. Выбранный трек всегда сверху.
+Между соседними неактивными номерами стоят радиальные разделители:
+перпендикулярно кольцу, по направлению к центру; по бокам активного номера их нет.
+Наведение на любой номер раскрывает названия всех треков; уход с диска скрывает их.
+Клик по номеру или названию поворачивает кольцо кратчайшим путём к верхней позиции.
+Кольцо можно тянуть мышью и пальцем. Отпускание ставит ближайший трек наверх;
+короткое перетаскивание внутри прежнего сектора не перезапускает аудио.
+При смене песни её активное название, авторство и таймер перебирают знаки:
+буквы по алфавиту, цифры
+по счёту догоняют данные следующего трека. Время и число оборотов настраиваются.
+Центр переключает плей/паузу:
+тонкий плюс плавно превращается в две горизонтальные параллельные линии.
+Группа сверху по внешнему краю своей полосы, обложка внизу, название альбома поверх
+обложки по центру, с настоящим смешиванием Difference в WebGL.
+A по центру слева, B справа.
+Расстояние между каждой парой соседних полос задаётся отдельно в пикселях.
+Обложка — квадрат 50 × 50 CSS-пикселей, изображение кадрируется без растяжения.
+Гарнитура — Helvetica Neue. У каждой группы со своим кеглем своё начертание.
+Дополнительной разрядки нет: шаг знака берётся из метрики гарнитуры.
+Авторство, дата и тип выпуска идут одной строкой по общей окружности.
+Возле номера неподвижно отмечено начало трека на альбоме; таймер текущего трека
+идёт снизу своей внутренней полосы, по читаемой перевёрнутой дуге.
+Прогресс — верхний полукруг с длинными и короткими делениями:
+от левой точки к правой серая шкала заполняется белым. Колесо внутри круга
+перематывает аудио, снаружи — дискретно переключает треки. Клик или перетаскивание
+шкалы ставит время пропорционально углу: слева начало, справа конец.
+При перетаскивании указатель может выходить за шкалу; трек и плей/пауза сохраняются.
+Звук берётся из локальных MP3. Время и прогресс следуют аудиофайлу;
+переворот стороны ставит звук на паузу и помнит последний трек этой стороны.
+Все видимые элементы диска рисует WebGL. HTML-кнопки поверх него — невидимые
+области нажатия и доступ к клавиатуре; панель — обычные доступные поля формы.
+Параметры живут в DEFAULTS и SCHEMA ниже. Панель — локальная библиотека Креатор.
+В панели все разделы раскрыты одной прокручиваемой лентой; поиск необязателен.
+Радиусы и базовые линии рассчитаны на весь альбом и все знаки перебора,
+а не на текущий трек или кадр. Смена трека, стороны и таймера их не меняет.
+Ширина кольцевых полос равна радиальному охвату этого общего набора: без внутренних
+полей, симметричных запасов относительно baseline и прежних минимальных радиусов.
+Для нижних перевёрнутых дуг baseline сдвигается внутри той же плотной полосы.
+Длина строки не меняет заданный диаметр центра и общие радиусы альбома.
+Для каждой пары соседних кругов свой зазор в пикселях.
+Нулевой зазор стыкует полосы; увеличение двигает внешние круги вместе с текстом.
+Обложка с наложенной подписью центрируются внутри общей полосы альбома.
+Заливка и обводка круговых полос выключены, геометрия текста и зазоров сохраняется.
+Неактивные названия, номера и отметки времени рисуются с непрозрачностью 60%.
+Библиотека подключена локально. Настройки сохраняются с переносом прежних значений.
+-->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Пластинка — кольцо / WebGL-стенд</title>
+<link rel="stylesheet" href="./panel.css">
+<style>
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue'),local('HelveticaNeue-Roman'),local('Helvetica Neue Roman');font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Ultra Light'),local('Helvetica Neue UltraLight');font-weight:100;font-style:normal;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Thin');font-weight:200;font-style:normal;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Light');font-weight:300;font-style:normal;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Medium');font-weight:500;font-style:normal;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Bold');font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Heavy');font-weight:800;font-style:normal;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Black');font-weight:900;font-style:normal;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Ultra Light Italic'),local('Helvetica Neue UltraLight Italic');font-weight:100;font-style:italic;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Thin Italic');font-weight:200;font-style:italic;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Light Italic');font-weight:300;font-style:italic;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Italic');font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Medium Italic');font-weight:500;font-style:italic;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Bold Italic');font-weight:700;font-style:italic;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Heavy Italic');font-weight:800;font-style:italic;font-display:block}
+@font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Black Italic');font-weight:900;font-style:italic;font-display:block}
+*{box-sizing:border-box}body{margin:0;background:#181818;color:#ffffff;font-family:'Player Helvetica Neue','Helvetica Neue',Arial,sans-serif}
+button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #a4bbff;outline-offset:3px}
+#stand{display:flex;min-height:100svh;align-items:stretch}#player{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;padding-block:clamp(18px,8.4svh,64px) clamp(20px,4.2svh,32px)}
+#scene{position:relative;flex:1;min-height:360px;overflow:hidden;touch-action:pinch-zoom;user-select:none}
+#scene.over-progress{cursor:pointer}
+#scene.is-progress-dragging,#scene.is-progress-dragging .hit-zone{cursor:grabbing}
+#scene.is-ring-dragging,#scene.is-ring-dragging .hit-zone{cursor:grabbing}
+.number-hit,.title-hit{cursor:grab}
+#disc{display:block;width:100%;height:100%;position:absolute;inset:0}
+#hit-layer{position:absolute;inset:0}.hit-zone{position:absolute;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:transparent;color:transparent;outline:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.hit-zone:focus-visible{outline:1px solid var(--player-focus,#fff);outline-offset:4px;border-radius:4px}.title-hit,.side-hit{border-radius:8px}.hit-zone[hidden]{display:none}
+#failure{position:absolute;inset:20%;margin:0;align-content:center;text-align:center;line-height:1.6;background:#172660;padding:24px;border-radius:4px}#failure[hidden]{display:none}
+#audio-notice{position:absolute;bottom:0;left:15%;right:15%;margin:0;text-align:center;font-size:14px;line-height:1.4}#audio-notice[hidden]{display:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main id="stand">
+  <section id="player" aria-label="Плеер в виде диска">
+    <div id="scene">
+      <canvas id="disc" aria-hidden="true"></canvas>
+      <div id="hit-layer" role="group" aria-label="Треки и воспроизведение"></div>
+      <p id="failure" role="alert" hidden></p>
+      <p id="audio-notice" role="alert" hidden></p>
+    </div>
+    <audio id="audio" preload="metadata" hidden></audio>
+    <p id="status" class="sr-only" aria-live="polite"></p>
+    <span id="progress" class="sr-only" role="progressbar" aria-label="Прогресс трека" aria-valuemin="0" aria-valuenow="0"></span>
+    <p class="sr-only">Выбранный трек сверху. Tab — выбор кнопки, Enter — выбрать трек. Центральная кнопка — плей/пауза. A по центру слева и B по центру справа переключают сторону. Клик или перетаскивание полукруга прогресса перематывает к выбранному месту: слева начало, справа конец. Колесо внутри круга прогресса перематывает трек, снаружи переключает треки. Shift с колесом прокручивает страницу. Escape скрывает названия и завершает перетаскивание. На сенсорном экране первое нажатие на трек раскрывает список, второе выбирает трек.</p>
+  </section>
+<style>
+/* Свободный текст не имеет типа в своде: это редактор содержания внутри
+   штатной панели, не новый орган и не подмена Креатор-панели. */
+.player-content{margin:16px 0 8px;border-top:1px solid var(--st-hairline);color:var(--st-text);font:12px/1.45 var(--st-font)}
+.player-content summary{padding:12px 0;cursor:pointer;font-weight:500}
+.player-content-body{display:grid;gap:12px;padding-bottom:12px}
+.player-content label{display:grid;gap:5px}
+.player-content input,.player-content select{width:100%;min-width:0;padding:8px;border:1px solid var(--st-hairline);border-radius:6px;color:var(--st-text);background:var(--st-card);font:inherit}
+.player-content p{margin:0;color:var(--st-text-2)}
+.player-content input:focus-visible,.player-content select:focus-visible{outline:2px solid var(--st-accent);outline-offset:2px}
+</style>
+</main>
+<script>
+(() => {
+'use strict';
+// Все изменяемые параметры эффекта объявлены здесь, до механики и отрисовки.
+const FONT_FACES=Object.fromEntries([
+  ['ultra-light','Ultra Light',100,'normal'],['thin','Thin',200,'normal'],
+  ['light','Light',300,'normal'],['regular','Roman / Regular',400,'normal'],
+  ['medium','Medium',500,'normal'],['bold','Bold',700,'normal'],
+  ['heavy','Heavy',800,'normal'],['black','Black',900,'normal'],
+  ['ultra-light-italic','Ultra Light Italic',100,'italic'],['thin-italic','Thin Italic',200,'italic'],
+  ['light-italic','Light Italic',300,'italic'],['italic','Italic',400,'italic'],
+  ['medium-italic','Medium Italic',500,'italic'],['bold-italic','Bold Italic',700,'italic'],
+  ['heavy-italic','Heavy Italic',800,'italic'],['black-italic','Black Italic',900,'italic']
+].map(([key,label,weight,style])=>[key,{label,weight,style}]));
+const FONT_FAMILY='Player Helvetica Neue';
+const TEXT_FACE_KEYS=['titleFace','metadataFace'];
+const RING_GAPS={timer:'gapProgressTimer',album:'gapTimerAlbum',credits:'gapAlbumCredits',titles:'gapCreditsTitles',stamps:'gapTitlesStamps',numbers:'gapStampsNumbers'};
+const INACTIVE_TRACK_OPACITY=.6; // без ручки: значение 60% явно задано пользователем.
+const DEFAULTS = Object.freeze({
+  discScale:.88, ringScale:1, centerX:.50, centerY:.51, titleRadius:.80, titleSeparation:.5, bottomLabelRadius:.56, coverScale:2, metadataGap:.078, centerRadius:.26,
+  // Текущие 12 параметров панели — эталон стенда от 15.10.2026.
+  // Эти умолчания применяются и при первом открытии в другом браузере.
+  titleSize:32, metadataSize:14, titleFace:'black', metadataFace:'regular',
+  turnMs:650, easePower:3, revealMs:180,
+  chaseCycles:1,chaseMs:650,chaseEase:'равномерная',chaseBez:[0,0,1,1],
+  playCircleDiameter:300,playButtonSize:114,
+  playIconScale:.45,playIconStroke:1,playIconMs:240,playIconEase:'bezier',playIconBez:[.4,0,.2,1],
+  dragGain:1,dragThreshold:6,
+  turnEase:'степенная', turnBez:[.22,.61,.36,1], revealEase:'равномерная', revealBez:[0,0,1,1],
+  background:'#181818', textColor:'#ffffff', numberColor:'#ffffff', titleColor:'#ffffff', metadataColor:'#ffffff',
+  albumColor:'#ffffff', controlColor:'#ffffff', progressColor:'#ffffff', progressTrackColor:'#666666', progressDivisions:10, inactiveOpacity:.68,
+  seekStepMs:1000,trackWheelMs:240,wheelThreshold:40,
+  schemeVisible:true,schemeFill:0,schemeStrokeOpacity:.35,schemeStroke:0,
+  gapProgressTimer:0,gapTimerAlbum:5,gapAlbumCredits:5,
+  gapCreditsTitles:5,gapTitlesStamps:22,gapStampsNumbers:0,
+  band:'GoGo Penguin', album:'v2.0'
+});
+const SCHEMA = [
+  {title:'Схема кругов',fields:[
+    {key:'schemeVisible',label:'Показывать',type:'checkbox'},
+    {key:'schemeFill',label:'Плотность заливки',type:'range',min:0,max:1,step:.01},
+    {key:'schemeStrokeOpacity',label:'Плотность обводки',type:'range',min:0,max:1,step:.01},
+    {key:'schemeStroke',label:'Толщина обводки',type:'range',min:0,max:5,step:.1,unit:'px'}
+  ]},
+  {title:'Геометрия',fields:[
+    {key:'playCircleDiameter',label:'Диаметр круга плей',type:'range',min:44,max:2000,step:1,unit:'px'},
+    {key:'playButtonSize',label:'Размер знака плей / пауза',type:'range',min:12,max:160,step:1,unit:'px'},
+    ...Object.values(RING_GAPS).map(key=>({key,label:'Зазор',type:'range',min:0,max:120,step:1,unit:'px'})),
+    {key:'discScale',label:'Размер диска',type:'range',min:.35,max:1.05,step:.01,unit:'× окна'},
+    {key:'ringScale',label:'Основное кольцо',type:'range',min:.35,max:1.5,step:.01,unit:'×'},
+    {key:'centerX',label:'Центр по горизонтали',type:'range',min:.25,max:.75,step:.01,unit:'доля'},
+    {key:'centerY',label:'Центр по вертикали',type:'range',min:.25,max:.75,step:.01,unit:'доля'},
+    {key:'titleRadius',label:'Радиус названий',type:'range',min:.55,max:.9,step:.01,unit:'× радиуса'},
+    {key:'titleSeparation',label:'Отбивка названий',type:'range',min:0,max:2,step:.05,unit:'× кегля'},
+    {key:'bottomLabelRadius',label:'Радиус подписей и обложки',type:'range',min:.3,max:.75,step:.01,unit:'× радиуса'},
+    {key:'coverScale',label:'Высота обложки',type:'range',min:.5,max:4,step:.1,unit:'× кегля'},
+    {key:'metadataGap',label:'Шаг строк информации',type:'range',min:.045,max:.11,step:.001,unit:'× радиуса'},
+    {key:'centerRadius',label:'Круг плей / пауза',type:'range',min:.12,max:.48,step:.01,unit:'× радиуса'}
+    ,{key:'playIconScale',label:'Размах знака',type:'range',min:.1,max:1,step:.01,unit:'× радиуса'}
+    ,{key:'playIconStroke',label:'Толщина знака',type:'range',min:.25,max:4,step:.25,unit:'px'}
+  ]},
+  {title:'Текст',fields:[
+    ...TEXT_FACE_KEYS.map(key=>({key,label:'Начертание',type:'select',options:Object.entries(FONT_FACES).map(([value,face])=>({value,label:face.label}))})),
+    {key:'titleSize',label:'1 · Основной текст',type:'range',min:6,max:48,step:1,unit:'px'},
+    {key:'metadataSize',label:'2 · Дополнительный текст',type:'range',min:6,max:48,step:1,unit:'px'},
+    {key:'band',label:'Группа',type:'text'},{key:'album',label:'Альбом',type:'text'}
+  ]},
+  {title:'Движение',fields:[
+    {key:'turnMs',label:'Время поворота',type:'range',min:0,max:3250,step:25,unit:'мс'},
+    {key:'easePower',label:'Замедление к остановке',type:'range',min:1,max:5,step:.1,unit:'×'},
+    {key:'revealMs',label:'Время раскрытия названий',type:'range',min:0,max:1000,step:10,unit:'мс'}
+    ,{key:'turnEase',type:'select',options:[{value:'степенная'},{value:'равномерная'},{value:'bezier'}]}
+    ,{key:'revealEase',type:'select',options:[{value:'степенная'},{value:'равномерная'},{value:'bezier'}]}
+    ,{key:'turnBez',type:'bezier'},{key:'revealBez',type:'bezier'}
+    ,{key:'seekStepMs',label:'Шаг перемотки',type:'range',min:100,max:2000,step:100,unit:'мс'}
+    ,{key:'trackWheelMs',label:'Пауза между сменами трека',type:'range',min:100,max:2000,step:20,unit:'мс'}
+    ,{key:'wheelThreshold',label:'Порог смены трека',type:'range',min:8,max:160,step:1,unit:'px'}
+    ,{key:'progressDivisions',label:'Деления прогресса',type:'range',min:3,max:12,step:1}
+    ,{key:'playIconMs',label:'Переход плей / пауза',type:'range',min:0,max:2000,step:10,unit:'мс'}
+    ,{key:'playIconEase',type:'select',options:[{value:'степенная'},{value:'равномерная'},{value:'bezier'}]}
+    ,{key:'playIconBez',type:'bezier'}
+    ,{key:'dragGain',label:'Чувствительность перетаскивания',type:'range',min:.25,max:2,step:.05,unit:'×'}
+    ,{key:'dragThreshold',label:'Порог перетаскивания',type:'range',min:2,max:24,step:1,unit:'px'}
+    ,{key:'chaseCycles',label:'Обороты знаков',type:'range',min:0,max:5,step:1}
+    ,{key:'chaseMs',label:'Время перебора',type:'range',min:0,max:3250,step:25,unit:'мс'}
+    ,{key:'chaseEase',type:'select',options:[{value:'степенная'},{value:'равномерная'},{value:'bezier'}]}
+    ,{key:'chaseBez',type:'bezier'}
+  ]},
+  {title:'Цвет',fields:[
+    {key:'background',label:'Фон',type:'color'},{key:'textColor',label:'Весь текст',type:'color'},
+    {key:'numberColor',label:'Номера',type:'color'},
+    {key:'titleColor',label:'Названия',type:'color'},{key:'metadataColor',label:'Авторство и время',type:'color'},
+    {key:'albumColor',label:'Альбом и группа',type:'color'},{key:'controlColor',label:'Плей / пауза',type:'color'},
+    {key:'progressColor',label:'Пройденный путь',type:'color'},
+    {key:'progressTrackColor',label:'Шкала прогресса',type:'color'},
+    {key:'inactiveOpacity',label:'Остальные треки',type:'range',min:.1,max:1,step:.01}
+  ]}
+];
+// Основные десять треков, без бонусов Deluxe:
+// https://gogopenguin.bandcamp.com/album/v20-deluxe-edition
+// https://gondwanarecords.k7store.com/products/gogo-penguin-v2-0
+// Дата первоначального выпуска: 17.03.2014 (каталог Apple Music).
+const INITIAL_TRACKS = [
+  {title:'Murmuration',duration:252},
+  {title:'Garden Dog Barbecue',duration:224},
+  {title:'Kamaloka',duration:320},
+  {title:'Fort',duration:197},
+  {title:'One Percent',duration:335},
+  {title:'Home',duration:321},
+  {title:'The Letter',duration:374},
+  {title:'To Drown In You',duration:387},
+  {title:'Shock And Awe',duration:193},
+  {title:'Hopopono',duration:236}
+].map(track => ({...track,author:'Illingworth · Blacka · Turner',releaseDate:'17.03.2014',releaseType:'Альбом'}));
+// Пользовательские файлы лежат рядом со стендом. Ссылки относительные:
+// они работают и с диска, и через локальный сервер; ничего не загружается наружу.
+const AUDIO_FILES=[
+  '1. GoGo Penguin - Murmuration.mp3','2. GoGo Penguin - Garden Dog Barbecue.mp3',
+  '3. GoGo Penguin - Kamaloka.mp3','4. GoGo Penguin - Fort.mp3',
+  '5. GoGo Penguin - One Percent.mp3','6. GoGo Penguin - Home.mp3',
+  '7. GoGo Penguin - The Letter.mp3','8. GoGo Penguin - To Drown In You.mp3',
+  '9. GoGo Penguin - Shock and Awe.mp3','10. GoGo Penguin - Hopopono.mp3'
+].map(name=>'./GoGo Penguin - v2.0/'+encodeURIComponent(name));
+// Длительности прочитаны из Info/Lavf добавленных MP3: 44 100 Гц,
+// 1152 отсчёта в кадре, задержка кодера 576 отсчётов. Начала фиксируются
+// один раз на шкале всего альбома и не зависят от воспроизведения.
+const AUDIO_DURATIONS=[9677,8602,12288,7556,12847,12309,14341,14839,7400,9058].map(frames=>(frames*1152-576)/44100);
+const ALBUM_OFFSETS=AUDIO_DURATIONS.map((_,i)=>AUDIO_DURATIONS.slice(0,i).reduce((sum,n)=>sum+n,0));
+const STORAGE_KEY='osnova-player-ring-webgl-v1';
+const ALBUM_ID='gogo-penguin-v2.0-main';
+const SIDE_CAPACITY=7; // Закон пользователя: максимум семь треков на сторону.
+const params={...DEFAULTS}; let tracks=INITIAL_TRACKS.map(t=>({...t}));
+const fields=new Map(SCHEMA.flatMap(g=>g.fields).map(f=>[f.key,f]));
+function fontSpec(size,faceName=params.titleFace){const face=FONT_FACES[faceName];return `${face.style} ${face.weight} ${size}px "${FONT_FAMILY}"`;}
+function usedFaces(){return [...new Set(TEXT_FACE_KEYS.map(key=>params[key]))];}
+let fontLoadRevision=0,fontLoadPending=true,fontMetricsReady=false;
+function loadFonts(){
+  const revision=++fontLoadRevision;fontLoadPending=true;fontMetricsReady=false;
+  return Promise.all(usedFaces().map(face=>document.fonts.load(fontSpec(48,face)))).then(result=>{
+    if(revision===fontLoadRevision){fontLoadPending=false;fontMetricsReady=true;rebuildAtlas=true;invalidate();}
+    return result;
+  },error=>{
+    // Окончательный fallback можно показать, но его метрики не должны менять
+    // сохранённый диаметр. Устаревший ответ не разблокирует другую загрузку.
+    if(revision===fontLoadRevision){fontLoadPending=false;fontMetricsReady=false;rebuildAtlas=true;invalidate();}
+    throw error;
+  });
+}
+let storageAvailable=true,migratedLegacy=false,legacyTypography=null,legacyPlayCircle=false;
+function validateParam(key,value){
+  const f=fields.get(key); if(!f)return undefined;
+  if(f.type==='range'){const n=Number(value);return Number.isFinite(n)?Math.min(f.max,Math.max(f.min,n)):undefined;}
+  if(f.type==='color')return /^#[\da-f]{6}$/i.test(value)?value:undefined;
+  if(f.type==='checkbox')return typeof value==='boolean'?value:undefined;
+  if(f.type==='select')return f.options.some(x=>x.value===value)?value:undefined;
+  if(f.type==='bezier')return Array.isArray(value)&&value.length===4&&value.every(Number.isFinite)?value.map((n,i)=>i%2===0?Math.max(0,Math.min(1,n)):Math.max(-2,Math.min(3,n))):undefined;
+  return typeof value==='string'?value.slice(0,120):undefined;
+}
+function cleanTrack(value,fallback){
+  const t={...fallback}; if(!value||typeof value!=='object')return t;
+  ['title','author','releaseDate','releaseType'].forEach(k=>{if(typeof value[k]==='string')t[k]=value[k].trim().slice(0,120);});
+  if(!t.title)t.title=fallback.title;
+  if(Number.isFinite(Number(value.duration)))t.duration=Math.round(Math.min(7200,Math.max(1,Number(value.duration))));
+  return t;
+}
+try{
+  const raw=localStorage.getItem(STORAGE_KEY);
+  const saved=JSON.parse(raw||'null');
+  if(saved&&[1,2,3,4,5,6,7,8,9,10].includes(saved.version)){
+    Object.entries(saved.params||{}).forEach(([k,v])=>{const valid=validateParam(k,v);if(valid!==undefined)params[k]=valid;});
+    // При первом появлении эффекта берём уже выбранное время поворота.
+    // После настройки перебор хранит собственную длительность независимо.
+    if(!Object.hasOwn(saved.params||{},'chaseMs'))params.chaseMs=params.turnMs;
+    if(saved.version>=3&&saved.albumId===ALBUM_ID){
+      if(Array.isArray(saved.tracks)&&saved.tracks.length===INITIAL_TRACKS.length)tracks=saved.tracks.map((t,i)=>cleanTrack(t,INITIAL_TRACKS[i]));
+    }else{
+      // Меняем только содержание; геометрия, цвета, шрифт и движение остаются.
+      params.band=DEFAULTS.band;params.album=DEFAULTS.album;
+      const backupKey=STORAGE_KEY+'-before-gogo-v2';
+      if(!localStorage.getItem(backupKey))localStorage.setItem(backupKey,raw);
+      migratedLegacy=true;
+    }
+    if(saved.version<4){
+      // Круг удваивается один раз, при переходе к новой схеме интерфейса.
+      params.centerRadius=validateParam('centerRadius',(saved.params?.centerRadius??.13)*2)??DEFAULTS.centerRadius;
+      const backupKey=STORAGE_KEY+'-before-interface-v4';
+      if(!localStorage.getItem(backupKey))localStorage.setItem(backupKey,raw);
+      migratedLegacy=true;
+    }
+    if(saved.version<5){
+      legacyTypography={...(saved.params||{})};
+      const backupKey=STORAGE_KEY+'-before-sides-px-v5';
+      if(!localStorage.getItem(backupKey))localStorage.setItem(backupKey,raw);
+      migratedLegacy=true;
+    }
+    if(saved.version<6){
+      // Прежнее общее начертание наследуют только ещё не настроенные группы.
+      const oldFace=Object.hasOwn(FONT_FACES,saved.params?.fontFace)?saved.params.fontFace:'regular';
+      TEXT_FACE_KEYS.forEach(key=>{params[key]=validateParam(key,saved.params?.[key])??oldFace;});
+      const backupKey=STORAGE_KEY+'-before-group-faces-v6';
+      if(!localStorage.getItem(backupKey))localStorage.setItem(backupKey,raw);
+      migratedLegacy=true;
+    }
+    if(saved.version<7){
+      // Две группы наследуют прежние кегли и начертания активного текста
+      // и авторства. Удалённые отдельные настройки больше не загружаются.
+      const backupKey=STORAGE_KEY+'-before-two-type-groups-v7';
+      if(!localStorage.getItem(backupKey))localStorage.setItem(backupKey,raw);
+      migratedLegacy=true;
+    }
+    if(saved.version<8){
+      Object.values(RING_GAPS).forEach(key=>{
+        if(!Object.hasOwn(saved.params||{},key))params[key]=validateParam(key,saved.params?.ringGap??0)??0;
+      });
+      const backupKey=STORAGE_KEY+'-before-separate-gaps-v8';
+      if(!localStorage.getItem(backupKey))localStorage.setItem(backupKey,raw);
+      migratedLegacy=true;
+    }
+    if(saved.version<9){
+      // Возвращаем тонкий знак и убираем обводки схемы по просьбе пользователя.
+      // Радиус прежнего круга переводится в пиксели при первом замере окна.
+      const backupKey=STORAGE_KEY+'-before-play-controls-v9';
+      if(!localStorage.getItem(backupKey))localStorage.setItem(backupKey,raw);
+      params.playIconStroke=DEFAULTS.playIconStroke;
+      params.playButtonSize=validateParam('playButtonSize',saved.params?.playButtonSize)??DEFAULTS.playButtonSize;
+      params.schemeStroke=0;
+      legacyPlayCircle=!Object.hasOwn(saved.params||{},'playCircleDiameter');
+      migratedLegacy=true;
+    }
+    if(saved.version<10){
+      // Убираем только заливку. Кегли, начертания, диаметры и все шесть зазоров
+      // остаются выбранными пользователем; прежний снимок сохраняем целиком.
+      const backupKey=STORAGE_KEY+'-before-no-ring-fill-v10';
+      if(!localStorage.getItem(backupKey))localStorage.setItem(backupKey,raw);
+      params.schemeFill=0;
+      migratedLegacy=true;
+    }
+  }
+  localStorage.setItem(STORAGE_KEY+'-probe','1');localStorage.removeItem(STORAGE_KEY+'-probe');
+}catch{storageAvailable=false;}
+const scene=document.getElementById('scene'),canvas=document.getElementById('disc'),hits=document.getElementById('hit-layer');
+const status=document.getElementById('status'),failure=document.getElementById('failure'),progress=document.getElementById('progress');
+const audio=document.getElementById('audio'),audioNotice=document.getElementById('audio-notice');
+const audioDurations=new Map(AUDIO_DURATIONS.map((duration,i)=>[i,duration]));
+let loadedIndex=-1,pendingSeek=0,mediaRequest=0,audioError='';
+const durationFor=index=>audioDurations.get(index)??tracks[index].duration;
+const subscribers=new Set(),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let activeSide=0,selectedIndex=0,displayIndex=0,playing=false,elapsed=0,rotation=0;
+const sideMemory=new Map();
+const sideCount=Math.ceil(tracks.length/SIDE_CAPACITY);
+const sideLabel=side=>String.fromCharCode(65+side);
+const sideStart=()=>activeSide*SIDE_CAPACITY;
+const sideIndices=()=>Array.from({length:Math.min(SIDE_CAPACITY,tracks.length-sideStart())},(_,i)=>sideStart()+i);
+let turn=null,showTitles=false,reveal=0,revealPhase=0,lastTime=0,frame=0,contextLost=false;
+let playMorph=0,playMorphTarget=0,playTween=null;
+let detailTween=null;
+let viewport={w:1,h:1,cx:0,cy:0,r:1},hitSpecs=[],dirty=true;
+const numberButtons=[],titleButtons=[],sideButtons=[];
+function getState(){return {selectedIndex,playing,elapsed,audioError,albumOffsets:ALBUM_OFFSETS.slice(),activeSide,sideLabel:sideLabel(activeSide),sideCount,visibleTrackIndices:sideIndices(),sideTrackCount:sideIndices().length,selectedSideIndex:selectedIndex-sideStart(),trackCount:tracks.length,tracks:tracks.map(t=>({...t})),storageAvailable};}
+function notify(){const state=getState();subscribers.forEach(fn=>fn(state));}
+function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({version:10,albumId:ALBUM_ID,params,tracks}));storageAvailable=true;}catch{storageAvailable=false;}}
+if(migratedLegacy&&storageAvailable&&!legacyTypography&&!legacyPlayCircle)save();
+function updateStatus(){status.textContent=`Сторона ${sideLabel(activeSide)} · ${selectedIndex+1} / ${tracks.length} — ${tracks[selectedIndex].title} · ${audioError|| (playing?'играет':'пауза')}`;}
+function invalidate(){dirty=true;if(!frame&&!contextLost)frame=requestAnimationFrame(tick);}
+function setParam(key,value){const v=validateParam(key,value);if(v===undefined)return;params[key]=v;if(key==='textColor')for(const layer of ['numberColor','titleColor','metadataColor','albumColor','controlColor'])params[layer]=v;if(TEXT_FACE_KEYS.includes(key)||['band','album'].includes(key)){rebuildAtlas=true;if(TEXT_FACE_KEYS.includes(key))loadFonts().catch(()=>{});}save();notify();invalidate();}
+function resetParams(){legacyTypography=null;Object.assign(params,DEFAULTS);rebuildAtlas=true;loadFonts().catch(()=>{});save();notify();invalidate();}
+function setTrack(index,patch){if(!Number.isInteger(index)||!tracks[index])return;tracks[index]=cleanTrack(patch,tracks[index]);elapsed=Math.min(elapsed,durationFor(selectedIndex));rebuildAtlas=true;save();updateLabels();updateStatus();notify();invalidate();}
+function revealTitles(){if(!showTitles){showTitles=true;invalidate();}}
+function hideTitles(){if(showTitles){showTitles=false;invalidate();}}
+function setSide(side,{animateDetails=true}={}){
+  if(!Number.isInteger(side)||side<0||side>=sideCount||side===activeSide)return;
+  const before=animateDetails?displayedDetailRows():null;
+  const beforeTitle=animateDetails?displayedActiveTitle():null;
+  sideMemory.set(activeSide,{selectedIndex,elapsed:loadedIndex===selectedIndex?audio.currentTime:elapsed});
+  activeSide=side;
+  const remembered=sideMemory.get(side);
+  selectedIndex=remembered?.selectedIndex??sideStart();displayIndex=selectedIndex;
+  elapsed=remembered?.elapsed??0;playing=false;turn=null;
+  rotation=-(selectedIndex-sideStart())*Math.PI*2/sideIndices().length;
+  showTitles=false;reveal=revealPhase=0;
+  loadAudio(selectedIndex,elapsed);
+  if(animateDetails)beginDetailTransition(before,beforeTitle);
+  updateLabels();updateStatus();notify();invalidate();
+}
+function shortestRingDelta(angle) {
+  const full = Math.PI * 2;
+  return ((angle + Math.PI) % full + full) % full - Math.PI;
+}
+
+// Сдвигает только кольцо: звук и elapsed не затрагиваются. Нужен отдельно,
+// чтобы отпускание на прежнем треке тоже доводило номер точно наверх.
+function animateToSelected() {
+  const target = -(selectedIndex - sideStart()) * Math.PI * 2 / sideIndices().length;
+  const delta = shortestRingDelta(target - rotation);
+  const duration = reducedMotion.matches ? 0 : params.turnMs;
+  if (duration === 0 || Math.abs(delta) < 1e-7) {
+    rotation += delta;
+    displayIndex = selectedIndex;
+    turn = null;
+  } else {
+    turn = { from:rotation, to:rotation + delta, start:performance.now(), duration };
+  }
+  invalidate();
+}
+
+// ЗАМЕНА существующего selectTrack(), а не второе определение после него.
+function selectTrack(index) {
+  if (!Number.isInteger(index) || !tracks[index]) return;
+  const previousIndex=selectedIndex,before=displayedDetailRows(),beforeTitle=displayedActiveTitle();
+  const continuePlaying = playing;
+  const nextSide = Math.floor(index / SIDE_CAPACITY);
+  if (nextSide !== activeSide) setSide(nextSide,{animateDetails:false});
+  if (index === selectedIndex) {
+    // Текущий трек не загружаем заново: положение аудио и проигрывание
+    // сохраняются при коротком повороте, закончившемся в прежнем секторе.
+    animateToSelected();
+    if(previousIndex!==selectedIndex)beginDetailTransition(before,beforeTitle);
+    // setSide() уже выбрал первый/запомненный трек, но остановил аудио.
+    // Вызов через selectTrack (колесо) должен продолжить проигрывание.
+    if (continuePlaying && !playing) playCurrent();
+    return;
+  }
+  selectedIndex = index;
+  elapsed = 0;
+  loadAudio(index);
+  beginDetailTransition(before,beforeTitle);
+  if (continuePlaying) playCurrent();
+  animateToSelected();
+  updateStatus();
+  updateLabels();
+  notify();
+}
+function loadAudio(index,start=0){
+  mediaRequest++;audio.pause();loadedIndex=index;pendingSeek=Math.max(0,start);elapsed=pendingSeek;playing=false;
+  audioError='';audioNotice.hidden=true;
+  audio.src=AUDIO_FILES[index];audio.load();
+  playButton.setAttribute('aria-label','Плей');
+}
+function syncMediaState(){
+  if(loadedIndex!==selectedIndex)return;
+  playing=!audio.paused&&!audio.ended;elapsed=Number.isFinite(audio.currentTime)?audio.currentTime:0;
+  playButton.setAttribute('aria-label',playing?'Пауза':'Плей');
+  updateStatus();notify();invalidate();
+}
+function reportAudioError(){
+  playing=false;audioError='Не удалось воспроизвести трек';
+  audioNotice.textContent='Не удалось воспроизвести трек. Нажми плей, чтобы повторить.';audioNotice.hidden=false;
+  playButton.setAttribute('aria-label','Повторить воспроизведение');updateStatus();notify();invalidate();
+}
+function playCurrent(){
+  const request=++mediaRequest;
+  if(audio.ended||audio.currentTime>=durationFor(selectedIndex))audio.currentTime=0;
+  audioError='';audioNotice.hidden=true;
+  const result=audio.play();
+  if(result&&typeof result.catch==='function')result.catch(error=>{if(request===mediaRequest&&error.name!=='AbortError')reportAudioError();});
+}
+function togglePlay(){
+  if(!audio.paused){audio.pause();return;}
+  if(audio.error)loadAudio(selectedIndex);
+  playCurrent();
+}
+function button(label,className){const b=document.createElement('button');b.type='button';b.className='hit-zone '+className;b.setAttribute('aria-label',label);hits.append(b);return b;}
+for(let i=0;i<tracks.length;i++){
+  for(const kind of ['number','title']){
+    const b=button('',kind==='title'?'title-hit':'number-hit');b.dataset.track=String(i);b.dataset.kind=kind;
+    let revealOnly=false;
+    b.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')revealTitles();});
+    b.addEventListener('pointerdown',e=>{revealOnly=e.pointerType==='touch'&&!showTitles;if(e.pointerType==='touch')revealTitles();});
+    b.addEventListener('focus',revealTitles);
+    b.addEventListener('click',()=>{if(revealOnly){revealOnly=false;return;}selectTrack(i);});
+    (kind==='number'?numberButtons:titleButtons).push(b);
+  }
+}
+const playButton=button('Плей','play-hit');
+playButton.addEventListener('click',togglePlay);
+for(let i=0;i<sideCount;i++){
+  const b=button(`Сторона ${sideLabel(i)}`,'side-hit');
+  b.addEventListener('click',()=>setSide(i));sideButtons.push(b);
+}
+function updateLabels(){
+  const visible=new Set(sideIndices());
+  for(let i=0;i<tracks.length;i++){
+    numberButtons[i].setAttribute('aria-label',`Трек ${i+1}: ${tracks[i].title}`);
+    titleButtons[i].setAttribute('aria-label',`Выбрать ${tracks[i].title}`);
+    numberButtons[i].setAttribute('aria-pressed',String(i===selectedIndex));titleButtons[i].setAttribute('aria-pressed',String(i===selectedIndex));
+    numberButtons[i].hidden=!visible.has(i);titleButtons[i].hidden=!visible.has(i)||!(showTitles||i===selectedIndex);
+  }
+  sideButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===activeSide)));
+}
+audio.addEventListener('loadedmetadata',()=>{
+  if(Number.isFinite(audio.duration)&&audio.duration>0)audioDurations.set(loadedIndex,audio.duration);
+  if(pendingSeek>0){audio.currentTime=Math.min(pendingSeek,Math.max(0,durationFor(loadedIndex)-.01));pendingSeek=0;}
+  elapsed=audio.currentTime;updateStatus();notify();invalidate();
+});
+audio.addEventListener('timeupdate',()=>{if(loadedIndex===selectedIndex){elapsed=audio.currentTime;invalidate();}});
+for(const event of ['play','pause','ended'])audio.addEventListener(event,syncMediaState);
+audio.addEventListener('error',reportAudioError);
+loadAudio(selectedIndex);
+scene.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||progressDrag||ringDrag?.started)return;const point=pointOnRing(e);scene.classList.toggle('over-progress',progressFractionAt(point.x,point.y,viewport.centerR)!==null);if(point.radius>viewport.r*1.12)hideTitles();});
+scene.addEventListener('pointerleave',event=>{scene.classList.remove('over-progress');if(event.pointerType==='touch'||progressDrag||ringDrag?.started)return;hideTitles();});
+hits.addEventListener('focusout',e=>{if(!hits.contains(e.relatedTarget))hideTitles();});
+hits.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTitles();e.preventDefault();}});
+let trackWheelAt=-Infinity,wheelStamp=0,wheelAccum=0;
+let ringDrag = null;
+let progressDrag = null;
+let ringClickToSuppress = null;
+
+function pointOnRing(event) {
+  const box = scene.getBoundingClientRect();
+  const x = event.clientX - box.left - viewport.cx;
+  const y = event.clientY - box.top - viewport.cy;
+  return { x, y, radius:Math.hypot(x, y), angle:Math.atan2(y, x) };
+}
+
+function canStartRingDrag(event, point) {
+  if (event.button !== 0 || event.isPrimary === false || ringDrag || progressDrag) return false;
+  if (!viewport.titleR || !viewport.r) return false;
+  if (event.target instanceof Element && event.target.closest(
+    '.play-hit,.side-hit,input,select,textarea,a,[contenteditable="true"]'
+  )) return false;
+  // Область перетаскивания следует фактическим границам полос с треками.
+  const inner = viewport.bands.find(band=>band.id==='titles').inner;
+  const outer = viewport.bands.find(band=>band.id==='numbers').outer;
+  return point.radius >= inner && point.radius <= outer;
+}
+
+scene.addEventListener('pointerdown', event => {
+  // Следующее отдельное нажатие уже не является click предыдущего drag.
+  ringClickToSuppress = null;
+  const point = pointOnRing(event);
+  // Видимая шкала приоритетнее прозрачных расширенных зон кнопок.
+  if (beginProgressDrag(event, point)) return;
+  if (!canStartRingDrag(event, point)) return;
+  ringDrag = {
+    pointerId:event.pointerId,
+    startX:event.clientX,
+    startY:event.clientY,
+    lastAngle:point.angle,
+    angularDelta:0,
+    originRotation:rotation,
+    side:activeSide,
+    selected:selectedIndex,
+    started:false
+  };
+}, { capture:true });
+
+document.addEventListener('pointermove', event => {
+  if (progressDrag) { moveProgressDrag(event); return; }
+  const drag = ringDrag;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  if (activeSide !== drag.side || selectedIndex !== drag.selected) {
+    finishRingDrag(event, true);
+    return;
+  }
+  const point = pointOnRing(event);
+  // В центре угол нестабилен. Не накапливаем случайный скачок при
+  // прохождении прямо через шпиндель; после выхода берём новую опору.
+  if (point.radius < 4) {
+    drag.lastAngle = null;
+    return;
+  }
+  if (drag.lastAngle !== null) drag.angularDelta += shortestRingDelta(point.angle - drag.lastAngle);
+  drag.lastAngle = point.angle;
+  if (!drag.started) {
+    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < params.dragThreshold) return;
+    drag.started = true;
+    drag.originRotation = rotation;
+    turn = null;
+    // Capture только после порога: обычное нажатие остаётся кликом трека.
+    try { scene.setPointerCapture(event.pointerId); } catch {}
+    scene.classList.add('is-ring-dragging');
+    wheelAccum = 0;
+    revealTitles();
+  }
+  if (event.cancelable) event.preventDefault();
+  rotation = drag.originRotation + drag.angularDelta * params.dragGain;
+  invalidate();
+}, { capture:true, passive:false });
+
+function finishRingDrag(event, cancelled = false) {
+  const drag = ringDrag;
+  if (!drag || (event && event.pointerId !== undefined && event.pointerId !== drag.pointerId)) return;
+  // Сначала снять состояние: releasePointerCapture может послать
+  // lostpointercapture, которому не нужно повторять завершение.
+  ringDrag = null;
+  scene.classList.remove('is-ring-dragging');
+  if (drag.started) {
+    if (event?.cancelable) event.preventDefault();
+    ringClickToSuppress = { pointerId:drag.pointerId, until:performance.now() + 500 };
+    wheelAccum = 0;
+    trackWheelAt = performance.now();
+    if (cancelled || activeSide !== drag.side || selectedIndex !== drag.selected) {
+      animateToSelected();
+    } else {
+      const count = sideIndices().length;
+      const slot = ((Math.round(-rotation / (Math.PI * 2 / count)) % count) + count) % count;
+      selectTrack(sideStart() + slot);
+    }
+  }
+  try {
+    if (scene.hasPointerCapture(drag.pointerId)) scene.releasePointerCapture(drag.pointerId);
+  } catch {}
+}
+
+document.addEventListener('pointerup', event => { finishProgressDrag(event); finishRingDrag(event); }, { capture:true });
+document.addEventListener('pointercancel', event => { finishProgressDrag(event, true); finishRingDrag(event, true); }, { capture:true });
+scene.addEventListener('lostpointercapture', event => {
+  // Touch-элемент мог иметь implicit capture до начала drag; его потеря
+  // всплывает сюда, но не является отменой захвата самой scene.
+  if (event.target === scene) { finishProgressDrag(event, true); finishRingDrag(event, true); }
+});
+scene.addEventListener('click', event => {
+  const pending = ringClickToSuppress;
+  if (!pending || performance.now() > pending.until || event.detail === 0) return;
+  if (event.pointerId !== undefined && event.pointerId !== pending.pointerId) return;
+  ringClickToSuppress = null;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, { capture:true });
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || (!ringDrag && !progressDrag)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  finishProgressDrag(null, true);
+  finishRingDrag(null, true);
+}, { capture:true });
+window.addEventListener('blur', () => { finishProgressDrag(null, true); finishRingDrag(null, true); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { finishProgressDrag(null, true); finishRingDrag(null, true); }
+});
+function seekAudio(seconds){
+  if(loadedIndex!==selectedIndex||!Number.isFinite(audio.duration))return;
+  audio.currentTime=Math.max(0,Math.min(audio.duration,audio.currentTime+seconds));
+  elapsed=audio.currentTime;invalidate();
+}
+function progressFractionAt(x,y,radius,captured=false){
+  if(!(radius>0))return null;
+  const padding=Math.max(8,radius*.08),distance=Math.hypot(x,y);
+  if(captured){
+    // В самом центре угол не определён; сохраняем последнюю позицию.
+    if(distance<1)return null;
+  }else if(y>padding||distance<radius-padding||distance>radius*1.15+padding)return null;
+  // Небольшой допуск у концов остаётся началом/концом, не оборачивается.
+  if(y>=0)return x<0?0:1;
+  const angle=Math.atan2(y,x);
+  return Math.max(0,Math.min(1,(angle+Math.PI)/Math.PI));
+}
+function seekProgress(fraction){
+  if(loadedIndex!==selectedIndex)return;
+  const target=Math.max(0,Math.min(1,fraction))*durationFor(selectedIndex);
+  if(Number.isFinite(audio.duration)){audio.currentTime=Math.min(audio.duration,target);pendingSeek=0;}
+  else pendingSeek=target;
+  elapsed=target;detailTween=null;invalidate();
+}
+function beginProgressDrag(event,point){
+  if(event.button!==0||event.isPrimary===false||ringDrag||progressDrag)return false;
+  if(event.target.closest?.('input,select,textarea,a,[contenteditable="true"]'))return false;
+  const fraction=progressFractionAt(point.x,point.y,viewport.centerR);
+  if(fraction===null)return false;
+  progressDrag={pointerId:event.pointerId,selected:selectedIndex,side:activeSide};
+  if(event.cancelable)event.preventDefault();
+  event.stopImmediatePropagation();
+  try{scene.setPointerCapture(event.pointerId);}catch{}
+  scene.classList.add('is-progress-dragging');
+  wheelAccum=0;
+  seekProgress(fraction);
+  return true;
+}
+function moveProgressDrag(event){
+  const drag=progressDrag;
+  if(!drag||event.pointerId!==drag.pointerId)return;
+  if(activeSide!==drag.side||selectedIndex!==drag.selected){finishProgressDrag(event,true);return;}
+  if(event.cancelable)event.preventDefault();
+  const point=pointOnRing(event),fraction=progressFractionAt(point.x,point.y,viewport.centerR,true);
+  if(fraction!==null)seekProgress(fraction);
+}
+function finishProgressDrag(event,cancelled=false){
+  const drag=progressDrag;
+  if(!drag||(event&&event.pointerId!==undefined&&event.pointerId!==drag.pointerId))return;
+  if(!cancelled&&event)moveProgressDrag(event);
+  // moveProgressDrag мог завершить жест после внешней смены трека/стороны.
+  if(progressDrag!==drag)return;
+  progressDrag=null;
+  scene.classList.remove('is-progress-dragging');
+  if(event?.cancelable)event.preventDefault();
+  ringClickToSuppress={pointerId:drag.pointerId,until:performance.now()+500};
+  wheelAccum=0;
+  try{if(scene.hasPointerCapture(drag.pointerId))scene.releasePointerCapture(drag.pointerId);}catch{}
+}
+scene.addEventListener('click',event=>{
+  if(event.button!==0||event.detail===0)return;
+  if(event.target.closest?.('input,select,textarea,a,[contenteditable="true"]'))return;
+  const point=pointOnRing(event),fraction=progressFractionAt(point.x,point.y,viewport.centerR);
+  if(fraction===null)return;
+  event.preventDefault();event.stopImmediatePropagation();seekProgress(fraction);
+},{capture:true});
+document.getElementById('player').addEventListener('wheel',event=>{
+  // Shift оставляет прокрутку страницы; Ctrl — штатное масштабирование браузера.
+  if(event.shiftKey||event.ctrlKey||!viewport.centerR)return;
+  if(ringDrag||progressDrag){event.preventDefault();return;}
+  const delta=(event.deltaY||event.deltaX)*(event.deltaMode===1?16:event.deltaMode===2?viewport.h:1);
+  if(!delta)return;
+  const b=scene.getBoundingClientRect(),inside=Math.hypot(event.clientX-b.left-viewport.cx,event.clientY-b.top-viewport.cy)<=viewport.centerR;
+  event.preventDefault();
+  if(inside){wheelAccum=0;seekAudio(delta/100*params.seekStepMs/1000);return;}
+  const now=performance.now();
+  if(now-wheelStamp>180)wheelAccum=0;
+  wheelStamp=now;wheelAccum+=delta;
+  if(Math.abs(wheelAccum)<params.wheelThreshold||now-trackWheelAt<params.trackWheelMs)return;
+  const direction=Math.sign(wheelAccum);wheelAccum=0;trackWheelAt=now;
+  selectTrack((selectedIndex+direction+tracks.length)%tracks.length);
+},{passive:false});
+document.addEventListener('visibilitychange',()=>{lastTime=0;invalidate();});
+function evaluateEase(name,bez,t){
+  if(name==='степенная')return 1-Math.pow(1-t,params.easePower);
+  if(name!=='bezier')return t;
+  const b=Array.isArray(bez)?bez:[0,0,1,1];
+  const cubic=(u,a,c)=>3*(1-u)*(1-u)*u*a+3*(1-u)*u*u*c+u*u*u;
+  let lo=0,hi=1;for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(cubic(mid,b[0],b[2])<t)lo=mid;else hi=mid;}
+  return t<=0?0:t>=1?1:cubic((lo+hi)/2,b[1],b[3]);
+}
+window.PlayerStand={params,defaults:DEFAULTS,schema:SCHEMA,setParam,resetParams,getState,setSide,selectTrack,togglePlay,seekAudio,setTrack,evaluateEase,loadFont:loadFonts,getGeometry:()=>({...viewport,rotation}),subscribe(fn){subscribers.add(fn);return()=>subscribers.delete(fn);}};
+updateLabels();updateStatus();
+
+// WebGL: цветные треугольники + буквы из созданного в памяти атласа.
+// Canvas 2D используется только для изготовления текстуры шрифта, не для сцены.
+let gl=null,program=null,buffer=null,texture=null,coverTexture=null,backdropTexture=null,locations=null,atlas=null,rebuildAtlas=true,coverReady=false;
+const coverImage=new Image();
+coverImage.addEventListener('load',()=>{if(gl&&!contextLost)uploadCover();invalidate();});
+coverImage.src='./cover-v2.png';
+let vertices=[];const FLOATS=9,TAU=Math.PI*2;
+function fail(message){failure.textContent=message;failure.hidden=false;hits.hidden=true;audio.pause();playing=false;updateStatus();}
+function initializeGL(){
+  gl=canvas.getContext('webgl',{alpha:false,antialias:true,premultipliedAlpha:false,preserveDrawingBuffer:false});
+  if(!gl)throw new Error('WebGL недоступен. Откройте файл в браузере с включённым аппаратным ускорением.');
+  const vertexSource=`attribute vec2 a_pos;attribute vec2 a_uv;attribute vec4 a_color;attribute float a_texture;uniform vec2 u_size;varying vec2 v_uv;varying vec4 v_color;varying float v_texture;void main(){gl_Position=vec4(a_pos.x/u_size.x*2.0-1.0,1.0-a_pos.y/u_size.y*2.0,0.0,1.0);v_uv=a_uv;v_color=a_color;v_texture=a_texture;}`;
+  const fragmentSource=`precision mediump float;varying vec2 v_uv;varying vec4 v_color;varying float v_texture;uniform sampler2D u_atlas;uniform sampler2D u_cover;uniform sampler2D u_backdrop;uniform vec2 u_resolution;void main(){if(v_texture>2.5){vec3 backdrop=texture2D(u_backdrop,gl_FragCoord.xy/u_resolution).rgb;float a=texture2D(u_atlas,v_uv).a*v_color.a;gl_FragColor=vec4(abs(backdrop-v_color.rgb),a);}else if(v_texture>1.5){gl_FragColor=texture2D(u_cover,v_uv)*v_color;}else{float a=mix(1.0,texture2D(u_atlas,v_uv).a,v_texture);gl_FragColor=vec4(v_color.rgb,v_color.a*a);}}`;
+  function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const error=gl.getShaderInfoLog(s);gl.deleteShader(s);throw new Error(error);}return s;}
+  const vs=shader(gl.VERTEX_SHADER,vertexSource),fs=shader(gl.FRAGMENT_SHADER,fragmentSource);
+  program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+  buffer=gl.createBuffer();texture=gl.createTexture();coverTexture=gl.createTexture();backdropTexture=gl.createTexture();coverReady=false;
+  locations={position:gl.getAttribLocation(program,'a_pos'),uv:gl.getAttribLocation(program,'a_uv'),color:gl.getAttribLocation(program,'a_color'),textured:gl.getAttribLocation(program,'a_texture'),size:gl.getUniformLocation(program,'u_size'),resolution:gl.getUniformLocation(program,'u_resolution'),sampler:gl.getUniformLocation(program,'u_atlas'),coverSampler:gl.getUniformLocation(program,'u_cover'),backdropSampler:gl.getUniformLocation(program,'u_backdrop')};
+  gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1i(locations.sampler,0);gl.uniform1i(locations.coverSampler,1);gl.uniform1i(locations.backdropSampler,2);rebuildAtlas=true;
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,backdropTexture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0]));
+  for(const [key,value] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,key,value);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,coverTexture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+  for(const [key,value] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,key,value);
+  if(coverImage.complete&&coverImage.naturalWidth>0)uploadCover();
+  gl.activeTexture(gl.TEXTURE0);
+  failure.hidden=true;hits.hidden=false;
+}
+function uploadCover(){
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,coverTexture);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,coverImage);
+  gl.activeTexture(gl.TEXTURE0);coverReady=true;
+}
+function makeAtlas(){
+  const chars=new Set(' ?0123456789:·/—−–.,()+%×ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя');
+  [params.album,params.band,...tracks.flatMap(t=>[t.title,t.author,t.releaseDate,t.releaseType])].forEach(s=>Array.from(s).forEach(c=>chars.add(c)));
+  const list=Array.from(chars),faces=usedFaces(),total=list.length*faces.length;
+  const columns=2**Math.ceil(Math.log2(Math.sqrt(total))),rows=2**Math.ceil(Math.log2(Math.ceil(total/columns)));
+  const cell=Math.min(64,gl.getParameter(gl.MAX_TEXTURE_SIZE)/Math.max(columns,rows)),fontPixels=cell*.75;
+  const surface=document.createElement('canvas');surface.width=columns*cell;surface.height=rows*cell;
+  const ctx=surface.getContext('2d');ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  const glyphs=new Map();
+  faces.forEach((face,faceIndex)=>{
+    ctx.font=fontSpec(fontPixels,face);const letters=new Map();glyphs.set(face,letters);
+    const measurements=list.map(char=>ctx.measureText(char));
+    const ascent=Math.max(...measurements.map(m=>m.actualBoundingBoxAscent??fontPixels*.8))/fontPixels;
+    const descent=Math.max(0,...measurements.map(m=>m.actualBoundingBoxDescent??fontPixels*.2))/fontPixels;
+    const baselineOffset=(ascent-descent)/2;
+    letters.metrics={ascent,descent,maxWidth:Math.max(...measurements.map(m=>m.width))/fontPixels};
+    list.forEach((char,index)=>{
+      const i=faceIndex*list.length+index,x=(i%columns)*cell,y=Math.floor(i/columns)*cell;
+      ctx.fillText(char,x+cell/2,y+cell/2+baselineOffset*fontPixels);
+      const measured=measurements[index];
+      letters.set(char,{u0:x/surface.width,v0:y/surface.height,u1:(x+cell)/surface.width,v1:(y+cell)/surface.height,
+        width:measured.width/fontPixels,baselineOffset,
+        ascent:(measured.actualBoundingBoxAscent??fontPixels*.8)/fontPixels,
+        descent:(measured.actualBoundingBoxDescent??fontPixels*.2)/fontPixels,
+        left:-(measured.actualBoundingBoxLeft??measured.width/2)/fontPixels,
+        right:(measured.actualBoundingBoxRight??measured.width/2)/fontPixels});
+    });
+  });
+  gl.bindTexture(gl.TEXTURE_2D,texture);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,surface);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  atlas=glyphs;rebuildAtlas=false;
+}
+function rgba(hex,a=1){return [parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255,a];}
+function vertex(x,y,u,v,color,textured){vertices.push(x,y,u,v,...color,textured);}
+function quad(x,y,w,h,angle,color,glyph,mode=glyph?1:0){
+  const cos=Math.cos(angle),sin=Math.sin(angle),positions=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]];
+  const uv=glyph?[[glyph.u0,glyph.v0],[glyph.u1,glyph.v0],[glyph.u1,glyph.v1],[glyph.u0,glyph.v1]]:[[0,0],[0,0],[0,0],[0,0]];
+  for(const i of [0,1,2,0,2,3])vertex(x+positions[i][0]*cos-positions[i][1]*sin,y+positions[i][0]*sin+positions[i][1]*cos,...uv[i],color,mode);
+}
+function line(x1,y1,x2,y2,width,color){quad((x1+x2)/2,(y1+y2)/2,Math.hypot(x2-x1,y2-y1),width,Math.atan2(y2-y1,x2-x1),color);}
+function arc(cx,cy,r,start,end,width,color){const count=Math.max(8,Math.ceil(Math.abs(end-start)*r/7));for(let i=0;i<count;i++){const a=start+(end-start)*i/count,b=start+(end-start)*(i+1)/count;line(cx+Math.cos(a)*r,cy+Math.sin(a)*r,cx+Math.cos(b)*r,cy+Math.sin(b)*r,width,color);}}
+function schemeBand(cx,cy,band,count){
+  const {inner,outer}=band;
+  if(outer<=inner)return;
+  // Сегменты по длине дуги: не перекрываются и не накапливают alpha на швах.
+  // У соседей одна сетка вершин и одна общая обводка без удвоения плотности.
+  const fill=[1,1,1,params.schemeFill];
+  for(let i=0;i<count;i++){
+    const a=i*TAU/count,b=(i+1)*TAU/count;
+    const points=[[inner,a],[outer,a],[outer,b],[inner,b]];
+    for(const j of [0,1,2,0,2,3]){
+      const [radius,angle]=points[j];
+      vertex(cx+Math.cos(angle)*radius,cy+Math.sin(angle)*radius,0,0,fill,0);
+    }
+  }
+}
+function glyphFor(char,face){const letters=atlas.get(face);return letters.get(char)||letters.get('?');}
+function fontMetrics(face){return atlas.get(face).metrics;}
+function glyphQuad(x,y,size,angle,color,glyph,scaleX=1,mode=1){
+  const offset=glyph.baselineOffset*size;
+  quad(x+Math.sin(angle)*offset,y-Math.cos(angle)*offset,size*4/3*scaleX,size*4/3,angle,color,glyph,mode);
+}
+function textWidth(text,size,face=params.titleFace){return Array.from(text).reduce((n,c)=>n+glyphFor(c,face).width*size,0);}
+function fit(text,size,maxWidth,face=params.titleFace){return Math.min(size,maxWidth/Math.max(1,textWidth(text,1,face)));}
+function plainText(text,x,y,size,color,maxWidth=Infinity,face=params.titleFace,mode=1){size=fit(text,size,maxWidth,face);const width=textWidth(text,size,face);let at=-width/2;for(const char of Array.from(text)){const glyph=glyphFor(char,face);const advance=glyph.width*size;glyphQuad(x+at+advance/2,y,size,0,color,glyph,1,mode);at+=advance;}return width;}
+function arcText(text,cx,cy,r,angle,size,color,maxAngle,flip=false,face=params.titleFace){
+  r=Math.max(1,r);size=fit(text,size,r*maxAngle,face);const width=textWidth(text,size,face);let at=-width/2;const direction=flip?-1:1;
+  for(const char of Array.from(text)){const glyph=glyphFor(char,face),advance=glyph.width*size;const a=angle+direction*(at+advance/2)/r;glyphQuad(cx+Math.cos(a)*r,cy+Math.sin(a)*r,size,a+(flip?-Math.PI/2:Math.PI/2),color,glyph);at+=advance;}
+  return {width,size};
+}
+function timeLabel(value){const seconds=Math.max(0,Math.floor(value));return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;}
+function trackCredits(track){return [track.author,track.releaseDate,track.releaseType].filter(Boolean).join(' · ');}
+// Character chase: pure helpers. Порядок задан алфавитом, случайности нет.
+const CHASE_ALPHABETS=[
+  '0123456789','ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz',
+  'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ','абвгдеёжзийклмнопрстуфхцчшщъыьэюя'
+];
+function makeCharacterChase(from,to,cycles){
+  const source=Array.from(from),target=Array.from(to),loops=Math.max(0,Math.round(cycles));
+  return Array.from({length:Math.max(source.length,target.length)},(_,index)=>{
+    const a=source[index]||'',b=target[index]||'';
+    const alphabet=CHASE_ALPHABETS.find(letters=>b&&letters.includes(b))||
+      (!b?CHASE_ALPHABETS.find(letters=>a&&letters.includes(a)):null);
+    if(!alphabet)return {from:a,to:b,alphabet:null};
+    const end=Math.max(0,alphabet.indexOf(b||a)),start=alphabet.includes(a)&&a?alphabet.indexOf(a):end;
+    const distance=(end-start+alphabet.length)%alphabet.length;
+    return {from:a,to:b,alphabet,start,steps:loops*alphabet.length+distance};
+  });
+}
+function chaseCharacter(slot,phase){
+  if(phase<=0)return slot.from;
+  if(phase>=1)return slot.to;
+  if(!slot.alphabet)return slot.to;
+  return slot.alphabet[(slot.start+Math.floor(phase*slot.steps))%slot.alphabet.length];
+}
+function sampleCharacterChase(plan,phase){return plan.map(slot=>chaseCharacter(slot,phase)).join('');}
+// Character chase: live rows. Активное название на вращающемся кольце и
+// внутренние данные перебираются вместе; остальные названия и отметки не меняются.
+function detailRows(index=selectedIndex){return [trackCredits(tracks[index]),`${timeLabel(elapsed)} / ${timeLabel(durationFor(index))}`];}
+function detailPhase(now=performance.now()){
+  if(!detailTween)return 1;
+  const linear=Math.max(0,Math.min(1,(now-detailTween.start)/detailTween.duration));
+  if(linear>=1)return 1;
+  return Math.max(0,Math.min(1,evaluateEase(detailTween.ease,detailTween.bez,linear)));
+}
+function displayedDetailRows(now=performance.now()){
+  if(!detailTween)return detailRows();
+  const phase=detailPhase(now);
+  return detailTween.rows.map(row=>sampleCharacterChase(row,phase));
+}
+function displayedActiveTitle(now=performance.now()){
+  return detailTween?sampleCharacterChase(detailTween.title,detailPhase(now)):tracks[selectedIndex].title;
+}
+function characterChaseWidth(plan,phase,size,face){
+  return plan.reduce((sum,slot)=>sum+
+    (slot.fromWidth??(slot.from?glyphFor(slot.from,face).width:0))*size*(1-phase)+
+    (slot.to?glyphFor(slot.to,face).width*size*phase:0),0);
+}
+function detailRowWidth(index,size,face){
+  return detailTween?characterChaseWidth(detailTween.rows[index],detailPhase(),size,face):textWidth(detailRows()[index],size,face);
+}
+function activeTitleWidth(size,face){
+  return detailTween?characterChaseWidth(detailTween.title,detailPhase(),size,face):textWidth(tracks[selectedIndex].title,size,face);
+}
+function beginDetailTransition(before,beforeTitle){
+  const after=detailRows(),duration=reducedMotion.matches?0:params.chaseMs;
+  const previous=detailTween,phase=detailPhase();
+  const retarget=(from,to,oldPlan,face)=>{
+    const plan=makeCharacterChase(oldPlan?oldPlan.map(slot=>chaseCharacter(slot,phase)):from,to,params.chaseCycles);
+    if(oldPlan&&atlas?.has(face))plan.forEach((slot,index)=>{
+      const old=oldPlan[index];
+      slot.fromWidth=old?((old.fromWidth??(old.from?glyphFor(old.from,face).width:0))*(1-phase)+(old.to?glyphFor(old.to,face).width:0)*phase):0;
+    });
+    return plan;
+  };
+  detailTween=duration>0?{
+    rows:after.map((value,index)=>retarget(before[index],value,previous?.rows[index],index?params.titleFace:params.metadataFace)),
+    title:retarget(beforeTitle,tracks[selectedIndex].title,previous?.title,params.titleFace),
+    start:performance.now(),duration,ease:params.chaseEase,bez:params.chaseBez.slice()
+  }:null;
+  invalidate();
+}
+function arcChaseText(plan,phase,cx,cy,r,size,color,face,angle=-Math.PI/2,flip=false){
+  // Ширина ячейки переходит от исходного знака к конечному. Промежуточные
+  // широкие буквы вписываются в неё, поэтому строка не скачет по окружности.
+  const advance=char=>char?glyphFor(char,face).width*size:0;
+  const cells=plan.map(slot=>({slot,width:(slot.fromWidth===undefined?advance(slot.from):slot.fromWidth*size)*(1-phase)+advance(slot.to)*phase}));
+  const width=cells.reduce((sum,cell)=>sum+cell.width,0),direction=flip?-1:1;
+  r=Math.max(1,r);let at=-width/2;
+  for(const {slot,width} of cells){
+    const char=chaseCharacter(slot,phase),glyph=char&&glyphFor(char,face);
+    if(glyph&&width>0){
+      const a=angle+direction*(at+width/2)/r,scale=Math.min(1,width/Math.max(1,advance(char)));
+      glyphQuad(cx+Math.cos(a)*r,cy+Math.sin(a)*r,size,a+(flip?-Math.PI/2:Math.PI/2),color,glyph,scale);
+    }
+    at+=width;
+  }
+  return {width,size};
+}
+function positionButton(button,x,y,w,h,angle=0){button.style.left=x+'px';button.style.top=y+'px';button.style.width=w+'px';button.style.height=h+'px';button.style.transform=`translate(-50%,-50%) rotate(${angle}rad)`;}
+function inactiveTrackDividers(indices,selected,rotation,cx,cy,r,size){
+  if(indices.length<3)return [];
+  // Без ручки: длина разделителя — половина основного кегля, толщина 1 px.
+  const halfLength=size/4;
+  return indices.flatMap((index,slot)=>{
+    const next=indices[(slot+1)%indices.length];
+    if(index===selected||next===selected)return [];
+    const angle=(slot+.5)*TAU/indices.length+rotation-Math.PI/2;
+    const x=cx+Math.cos(angle)*r,y=cy+Math.sin(angle)*r;
+    const dx=Math.cos(angle)*halfLength,dy=Math.sin(angle)*halfLength;
+    return [{from:index,to:next,x1:x-dx,y1:y-dy,x2:x+dx,y2:y+dy}];
+  });
+}
+function migrateTypography(radius){
+  if(!legacyTypography)return;
+  const old=legacyTypography;
+  const n=(key,fallback,min,max)=>Number.isFinite(Number(old[key]))?Math.max(min,Math.min(max,Number(old[key]))):fallback;
+  const base=Math.max(12,Math.min(25,radius*.078))*n('textScale',1,.5,2.5);
+  const converted={
+    titleSize:base*.96*n('titleScale',1,.2,2.5),
+    metadataSize:base*.73*n('metadataScale',1,.5,2.5)
+  };
+  for(const [key,value] of Object.entries(converted))params[key]=validateParam(key,Math.round(value*10)/10);
+  legacyTypography=null;save();notify();
+}
+function makePackedBand(id,inner,width){
+  return {id,inner,outer:inner+width,radius:inner+width/2,width};
+}
+function contentProfile(text,size,face){
+  const glyphs=Array.from(text).map(char=>({char,glyph:glyphFor(char,face)}));
+  const width=glyphs.reduce((sum,{glyph})=>sum+glyph.width*size,0),ink=[];
+  let at=-width/2,left=Infinity,right=-Infinity,ascent=-Infinity,descent=-Infinity;
+  for(const {char,glyph} of glyphs){
+    const advance=glyph.width*size;
+    if(!/\s/.test(char)){
+      const box={ascent:glyph.ascent*size,descent:glyph.descent*size,left:glyph.left*size,right:glyph.right*size};
+      ink.push(box);ascent=Math.max(ascent,box.ascent);descent=Math.max(descent,box.descent);
+      left=Math.min(left,at+advance/2+box.left);right=Math.max(right,at+advance/2+box.right);
+    }
+    at+=advance;
+  }
+  if(!ink.length){left=right=ascent=descent=0;ink.push({ascent:0,descent:0,left:0,right:0});}
+  return {width,left,right,ascent,descent,ink,size,face};
+}
+function stableContentProfile(texts,size,face,chase=false){
+  const candidates=Array.from(new Set(texts.flatMap(text=>Array.from(text))));
+  const alphabetFor=char=>chase?(CHASE_ALPHABETS.find(alphabet=>alphabet.includes(char))||char):char;
+  const letters=Array.from(new Set(candidates.flatMap(char=>Array.from(alphabetFor(char))))).join('');
+  const profile=contentProfile(letters,size,face);
+  // Промежуточные буквы вписываются в ячейки; повторное переключение сохраняет
+  // текущие ширины ячеек. Достаточно наибольшей конечной строки альбома.
+  profile.width=Math.max(0,...texts.map(text=>textWidth(text,size,face)));
+  return profile;
+}
+function arcContentBounds(profile,baseline,flip=false){
+  let inner=Infinity,outer=0;
+  for(const glyph of profile.ink){
+    const nearX=glyph.left<=0&&glyph.right>=0?0:Math.min(Math.abs(glyph.left),Math.abs(glyph.right));
+    const farX=Math.max(Math.abs(glyph.left),Math.abs(glyph.right));
+    inner=Math.min(inner,Math.hypot(baseline-(flip?glyph.ascent:glyph.descent),nearX));
+    outer=Math.max(outer,Math.hypot(baseline+(flip?glyph.descent:glyph.ascent),farX));
+  }
+  return {inner,outer};
+}
+function arcBaselineAtInner(profile,inner,flip=false){
+  return Math.max(...profile.ink.map(glyph=>{
+    const nearX=glyph.left<=0&&glyph.right>=0?0:Math.min(Math.abs(glyph.left),Math.abs(glyph.right));
+    return (flip?glyph.ascent:glyph.descent)+Math.sqrt(Math.max(0,inner*inner-nearX*nearX));
+  }));
+}
+function arcBaselineAtOuter(profile,outer,flip=false){
+  return Math.min(...profile.ink.map(glyph=>{
+    const farX=Math.max(Math.abs(glyph.left),Math.abs(glyph.right));
+    return Math.sqrt(Math.max(0,outer*outer-farX*farX))-(flip?glyph.descent:glyph.ascent);
+  }));
+}
+function packedArcContent(id,inner,profiles,canFlip=false){
+  const flipOnly=canFlip==='only';
+  const entries=profiles.map(profile=>{
+    const normalR=arcBaselineAtInner(profile,inner),flipR=canFlip?arcBaselineAtInner(profile,inner,true):normalR;
+    return {profile,normalR,flipR};
+  });
+  const outer=Math.max(...entries.flatMap(({profile,normalR,flipR})=>[
+    ...(!flipOnly?[arcContentBounds(profile,normalR).outer]:[]),
+    ...(canFlip?[arcContentBounds(profile,flipR,true).outer]:[])
+  ]));
+  return {band:makePackedBand(id,inner,outer-inner),entries};
+}
+let packedGeometryCache=null;
+function measure(){
+  const player=document.getElementById('player'),style=getComputedStyle(player);
+  const hostW=Math.max(1,player.getBoundingClientRect().width),hostH=Math.max(360,window.innerHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom));
+  const hostRingH=Math.max(1,hostH-52);
+  const edge=Math.max(30,Math.min(hostW,hostRingH)*.065);
+  const available=Math.min(hostW*Math.min(params.centerX,1-params.centerX),hostRingH*Math.min(params.centerY,1-params.centerY))-edge;
+  const baseR=Math.max(30,Math.min(Math.min(hostW,hostRingH)*params.discScale/2,available));
+  migrateTypography(baseR);
+  if(legacyPlayCircle){
+    params.playCircleDiameter=validateParam('playCircleDiameter',baseR*params.centerRadius*2)??DEFAULTS.playCircleDiameter;
+    legacyPlayCircle=false;save();notify();
+  }
+  const geometryKey=JSON.stringify([params,hostW,hostH,window.devicePixelRatio,tracks,ALBUM_OFFSETS,coverImage.naturalWidth,coverImage.naturalHeight]);
+  const atlasIdentity=typeof atlas==='undefined'?null:atlas;
+  if(packedGeometryCache?.key===geometryKey&&packedGeometryCache.atlas===atlasIdentity){viewport=packedGeometryCache.viewport;return;}
+  const mainMetrics=fontMetrics(params.titleFace),secondaryMetrics=fontMetrics(params.metadataFace);
+  const main={ascent:mainMetrics.ascent*params.titleSize,descent:mainMetrics.descent*params.titleSize};
+  const secondary={ascent:secondaryMetrics.ascent*params.metadataSize,descent:secondaryMetrics.descent*params.metadataSize};
+  const timerTexts=tracks.map(track=>`${timeLabel(track.duration)} / ${timeLabel(track.duration)}`);
+  const timerProfile=stableContentProfile(timerTexts,params.titleSize,params.titleFace,true);
+  const widestDigit=Math.max(...Array.from('0123456789',char=>glyphFor(char,params.titleFace).width));
+  timerProfile.width=Math.max(...timerTexts.map(text=>Array.from(text).reduce((sum,char)=>sum+(/[0-9]/.test(char)?widestDigit:glyphFor(char,params.titleFace).width)*params.titleSize,0)));
+  const creditProfile=stableContentProfile(tracks.map(trackCredits),params.metadataSize,params.metadataFace,true);
+  const titles=tracks.map(track=>track.title);
+  const activeProfile=stableContentProfile(titles,params.titleSize,params.titleFace,true);
+  const inactiveProfile=stableContentProfile(titles,params.metadataSize,params.metadataFace);
+  const titleProfile={...activeProfile,ink:[...activeProfile.ink,...inactiveProfile.ink],
+    ascent:Math.max(activeProfile.ascent,inactiveProfile.ascent),descent:Math.max(activeProfile.descent,inactiveProfile.descent)};
+  const titleProfiles=tracks.map(()=>titleProfile);
+  const stampProfile=stableContentProfile(ALBUM_OFFSETS.map(timeLabel),params.metadataSize,params.metadataFace);
+  const stampProfiles=tracks.map(()=>stampProfile);
+  const numberProfiles=tracks.map((_,i)=>contentProfile(String(i+1),params.titleSize,params.titleFace));
+  const groupProfile=contentProfile(params.band,params.titleSize,params.titleFace),albumProfile=contentProfile(params.album,params.titleSize,params.titleFace);
+  const sideProfiles=Array.from({length:sideCount},(_,i)=>contentProfile(sideLabel(i),params.metadataSize,params.metadataFace));
+  const coverW=50,coverH=50,lineWidth=Math.max(.7,baseR*.003);
+  // UV-кадрирование сохраняет пропорции исходника внутри квадрата 50×50.
+  const imageRatio=coverImage.naturalWidth&&coverImage.naturalHeight?coverImage.naturalWidth/coverImage.naturalHeight:1;
+  const cropX=imageRatio>1?(1-1/imageRatio)/2:0,cropY=imageRatio<1?(1-imageRatio)/2:0;
+  const coverUV={u0:cropX,v0:cropY,u1:1-cropX,v1:1-cropY};
+  const pack=(centerR,gaps)=>{
+    // Шкала идёт от своей линии наружу; полосы не резервируют пустую половину внутри.
+    const progressInner=Math.max(0,centerR-lineWidth/2),progressOuter=centerR*1.15+Math.max(1,lineWidth)/2;
+    const progressBand=makePackedBand('progress',progressInner,progressOuter-progressInner);progressBand.radius=centerR;
+    const bands=[progressBand],nextInner=id=>bands[bands.length-1].outer+(gaps[RING_GAPS[id]]||0);
+    const addArc=(id,profiles,canFlip=false)=>{const result=packedArcContent(id,nextInner(id),profiles,canFlip);bands.push(result.band);return result.entries;};
+    const timerEntries=addArc('timer',[timerProfile],'only');
+    const albumInner=nextInner('album');
+    const halfLabelH=(albumProfile.ascent+albumProfile.descent)/2,halfLabelW=(albumProfile.right-albumProfile.left)/2;
+    const halfGroupH=(groupProfile.ascent+groupProfile.descent)/2;
+    const albumInset=Math.max(coverH/2,halfLabelH,halfGroupH,...sideProfiles.map(profile=>(profile.right-profile.left)/2));
+    const albumR=albumInner+albumInset;
+    const albumOuter=Math.max(Math.hypot(albumR+coverH/2,coverW/2),Math.hypot(albumR+halfLabelH,halfLabelW),
+      ...sideProfiles.map(profile=>Math.hypot(albumR+(profile.right-profile.left)/2,(profile.ascent+profile.descent)/2)));
+    // Верх букв касается внешней границы общей полосы; обложка и A/B не сдвигаются.
+    const groupR=arcBaselineAtOuter(groupProfile,albumOuter);
+    bands.push(makePackedBand('album',albumInner,albumOuter-albumInner));
+    const creditEntries=addArc('credits',[creditProfile]);
+    const titleEntries=addArc('titles',titleProfiles,true),stampEntries=addArc('stamps',stampProfiles,true);
+    // Прямые номера сохраняют ориентацию при вращении: полоса вмещает угол
+    // каждого прямоугольника во всех положениях, без запаса сверх диагонали.
+    const numberHalf=Math.max(...numberProfiles.map(profile=>Math.hypot((profile.right-profile.left)/2,(profile.ascent+profile.descent)/2)));
+    const numbersBand=makePackedBand('numbers',nextInner('numbers'),numberHalf*2);bands.push(numbersBand);
+    return {bands,centerR,r:numbersBand.radius,albumR,groupR,sideOffset:albumR,
+      rowRadii:[creditEntries[0].normalR,timerEntries[0].flipR],titleEntries,stampEntries,
+      titleR:titleEntries[0].normalR,timeR:stampEntries[0].normalR};
+  };
+  // Только значение панели. Общие очертания всех треков фиксируют полосы,
+  // но ни длина строки, ни кадр перебора не могут изменить размер круга плей.
+  const centerR=params.playCircleDiameter/2;
+  const layout=pack(centerR,params),{bands,r,albumR}=layout;
+  const coverR=albumR,albumCaptionOffset=albumR+(albumProfile.ascent-albumProfile.descent)/2;
+  const albumCaptionX=-(albumProfile.left+albumProfile.right)/2,albumWidth=albumProfile.width;
+  const extent=bands[bands.length-1].outer+Math.max(edge,params.schemeStroke/2);
+  const cx=Math.max(hostW*params.centerX,extent),cy=Math.max(hostRingH*params.centerY,extent);
+  const w=Math.max(hostW,cx+extent),h=Math.max(hostH,cy+extent),sideY=cy;
+  const minW=(Math.floor(w*1000)/1000)+'px',minH=Math.ceil(h)+'px';
+  if(scene.style.minWidth!==minW)scene.style.minWidth=minW;
+  if(scene.style.minHeight!==minH)scene.style.minHeight=minH;
+  const dpr=Math.min(2,window.devicePixelRatio||1),width=Math.round(w*dpr),height=Math.round(h*dpr);
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+  viewport={...layout,w,h,cx,cy,baseR,coverR,albumCaptionOffset,albumCaptionX,albumWidth,coverW,coverH,coverUV,sideY,gap:0,main,secondary,
+    numberProfiles,sideProfiles,groupProfile,albumProfile,timerProfile,creditProfile};
+  packedGeometryCache={key:JSON.stringify([params,hostW,hostH,window.devicePixelRatio,tracks,ALBUM_OFFSETS,coverImage.naturalWidth,coverImage.naturalHeight]),atlas:atlasIdentity,viewport};
+}
+function draw(){
+  if(!gl||contextLost||fontLoadPending)return;
+  if(rebuildAtlas)makeAtlas();measure();const {w,h,cx,cy,r,baseR,centerR,rowRadii,albumR,groupR,coverR,albumCaptionOffset,albumCaptionX,coverW,coverH,coverUV,sideOffset,sideY,bands,titleEntries,stampEntries,numberProfiles,sideProfiles}=viewport;
+  const background=rgba(params.background);document.body.style.background=params.background;
+  const player=document.getElementById('player');player.style.color=params.numberColor;player.style.fontFamily=`"${FONT_FAMILY}",Arial,sans-serif`;
+  player.style.fontWeight=FONT_FACES[params.titleFace].weight;player.style.fontStyle=FONT_FACES[params.titleFace].style;
+  player.style.setProperty('--player-focus',params.numberColor);
+  gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(...background);gl.clear(gl.COLOR_BUFFER_BIT);vertices=[];hitSpecs=[];
+  if(params.schemeVisible){
+    const segments=Math.max(64,Math.ceil(TAU*bands[bands.length-1].outer/4));
+    bands.forEach(band=>schemeBand(cx,cy,band,segments));
+    // Обводки после всех заливок: соседняя полоса не закрывает половину стыка.
+    if(params.schemeStroke>0){
+      const stroke=[1,1,1,params.schemeStrokeOpacity];
+      [...new Set(bands.flatMap(band=>[band.inner,band.outer]))].forEach(radius=>{
+        if(radius>0)arc(cx,cy,radius,0,TAU,params.schemeStroke,stroke);
+      });
+    }
+  }
+  const album=rgba(params.albumColor),control=rgba(params.controlColor);
+  const {titleSize:activeSize,metadataSize}=params;
+  const lineWidth=Math.max(.7,baseR*.003);
+  const visible=sideIndices();
+  for(let slot=0;slot<visible.length;slot++){
+    const i=visible[slot];
+    const angle=slot*TAU/visible.length+rotation-Math.PI/2,x=cx+Math.cos(angle)*r,y=cy+Math.sin(angle)*r;
+    const active=i===selectedIndex,opacity=active?1:INACTIVE_TRACK_OPACITY;
+    const color=rgba(params.numberColor,opacity),visibleTitle=active?1:reveal;
+    const numberProfile=numberProfiles[i];
+    plainText(String(i+1),x-(numberProfile.left+numberProfile.right)/2,y+(numberProfile.ascent-numberProfile.descent)/2,activeSize,color,Infinity,params.titleFace);
+    const numberHit=Math.max(44,numberProfile.ascent+numberProfile.descent+8);positionButton(numberButtons[i],x,y,numberHit,numberHit);
+    {const stamp=timeLabel(ALBUM_OFFSETS[i]),flip=Math.sin(angle)>.05,stampR=flip?stampEntries[i].flipR:stampEntries[i].normalR;arcText(stamp,cx,cy,stampR,angle,metadataSize,rgba(params.metadataColor,active?.9:INACTIVE_TRACK_OPACITY),Infinity,flip,params.metadataFace);}
+    const flip=Math.sin(angle)>.05;
+    // Кегль задан ручкой: длинное название не уменьшает только одну строку.
+    const titleColor=rgba(params.titleColor,visibleTitle*(active?1:INACTIVE_TRACK_OPACITY));
+    const titleR=flip?titleEntries[i].flipR:titleEntries[i].normalR;
+    const text=active&&detailTween
+      ?arcChaseText(detailTween.title,detailPhase(),cx,cy,titleR,activeSize,titleColor,params.titleFace,angle,flip)
+      :arcText(tracks[i].title,cx,cy,titleR,angle,active?activeSize:metadataSize,titleColor,Infinity,flip,active?params.titleFace:params.metadataFace);
+    const tx=cx+Math.cos(angle)*titleR,ty=cy+Math.sin(angle)*titleR;
+    const metrics=titleEntries[i].profile,sag=titleR*(1-Math.cos(Math.min(Math.PI,text.width/(2*titleR))));
+    const hitWidth=Math.max(44,text.width+12),hitHeight=Math.max(44,metrics.ascent+metrics.descent+sag+8);
+    const titleAngle=angle+(flip?-Math.PI/2:Math.PI/2);
+    const localY=(metrics.descent-metrics.ascent)/2+(flip?-sag:sag)/2;
+    positionButton(titleButtons[i],tx-Math.sin(titleAngle)*localY,ty+Math.cos(titleAngle)*localY,hitWidth,hitHeight,titleAngle);titleButtons[i].hidden=!(showTitles||active);
+  }
+  const dividerColor=rgba(params.numberColor,INACTIVE_TRACK_OPACITY);
+  for(const divider of inactiveTrackDividers(visible,selectedIndex,rotation,cx,cy,r,activeSize)){
+    line(divider.x1,divider.y1,divider.x2,divider.y2,1,dividerColor);
+  }
+  const rows=detailRows(),phase=detailPhase();
+  rows.forEach((value,i)=>{
+    const rr=rowRadii[i],size=i===1?activeSize:metadataSize,face=i===1?params.titleFace:params.metadataFace,color=rgba(params.metadataColor);
+    const flip=i===1,angle=flip?Math.PI/2:-Math.PI/2;
+    if(detailTween)arcChaseText(detailTween.rows[i],phase,cx,cy,rr,size,color,face,angle,flip);
+    else arcText(value,cx,cy,rr,angle,size,color,Infinity,flip,face);
+  });
+  arcText(params.band,cx,cy,groupR,-Math.PI/2,activeSize,album,Infinity);
+  if(coverReady)quad(cx,cy+coverR,coverW,coverH,0,[1,1,1,1],coverUV,2);
+  const fraction=Math.max(0,Math.min(1,elapsed/durationFor(selectedIndex)));
+  const start=Math.PI,end=TAU,trackColor=rgba(params.progressTrackColor),filledColor=rgba(params.progressColor);
+  arc(cx,cy,centerR,start,end,lineWidth,trackColor);
+  if(fraction>0)arc(cx,cy,centerR,start,start+fraction*Math.PI,lineWidth,filledColor);
+  const divisions=Math.round(params.progressDivisions)*2;
+  for(let i=0;i<=divisions;i++){
+    const t=i/divisions,a=start+t*Math.PI,length=centerR*(i%2===0?.15:.075);
+    line(cx+Math.cos(a)*centerR,cy+Math.sin(a)*centerR,cx+Math.cos(a)*(centerR+length),cy+Math.sin(a)*(centerR+length),Math.max(1,lineWidth),fraction>0&&t<=fraction?filledColor:trackColor);
+  }
+  progress.setAttribute('aria-valuemax',String(durationFor(selectedIndex)));
+  progress.setAttribute('aria-valuenow',String(Math.floor(elapsed)));
+  progress.setAttribute('aria-valuetext',`${timeLabel(elapsed)} из ${timeLabel(durationFor(selectedIndex))}`);
+  const iconSpan=params.playButtonSize;
+  // Вертикальная линия + поворачивается, две линии расходятся в =.
+  for(const direction of [-1,1]){
+    const angle=direction===1?(1-playMorph)*Math.PI/2:0,y=cy+direction*playMorph*iconSpan/6;
+    quad(cx,y,iconSpan,1,angle,control);
+  }
+  positionButton(playButton,cx,cy,Math.max(44,centerR*.6),Math.max(44,centerR*.6));
+  sideButtons.forEach((b,i)=>{
+    const x=cx+(i-(sideCount-1)/2)*sideOffset*2,profile=sideProfiles[i];
+    plainText(sideLabel(i),x-(profile.left+profile.right)/2,sideY+(profile.ascent-profile.descent)/2,metadataSize,rgba(params.albumColor,i===activeSide?1:params.inactiveOpacity),Infinity,params.metadataFace);
+    positionButton(b,x,sideY,44,Math.max(44,profile.ascent+profile.descent+8));
+  });
+  gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
+  const stride=FLOATS*4;for(const [location,size,offset] of [[locations.position,2,0],[locations.uv,2,8],[locations.color,4,16],[locations.textured,1,32]]){gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,stride,offset);}
+  gl.uniform2f(locations.size,w,h);gl.uniform2f(locations.resolution,canvas.width,canvas.height);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,coverTexture);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.drawArrays(gl.TRIANGLES,0,vertices.length/FLOATS);
+  // Difference: читаем уже нарисованную обложку и фон, затем накладываем
+  // маску букв. Альфа сглаживает края, цвет равен abs(фон − цвет текста).
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,backdropTexture);
+  // Контекст alpha:false: источник RGB, поэтому копия тоже RGB.
+  gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGB,0,0,canvas.width,canvas.height,0);
+  gl.activeTexture(gl.TEXTURE0);vertices=[];
+  plainText(params.album,cx+albumCaptionX,cy+albumCaptionOffset,activeSize,album,Infinity,params.titleFace,3);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,vertices.length/FLOATS);
+}
+function tick(now){
+  frame=0;if(contextLost)return;
+  const dt=lastTime?Math.min(.1,(now-lastTime)/1000):0;lastTime=now;
+  const iconTarget=playing?1:0;
+  if(iconTarget!==playMorphTarget){
+    playMorphTarget=iconTarget;
+    playTween={from:playMorph,to:iconTarget,start:now,duration:reducedMotion.matches?0:params.playIconMs};
+  }
+  if(playTween){
+    const t=playTween.duration===0?1:Math.min(1,(now-playTween.start)/playTween.duration);
+    const eased=Math.max(0,Math.min(1,evaluateEase(params.playIconEase,params.playIconBez,t)));
+    playMorph=playTween.from+(playTween.to-playTween.from)*eased;
+    if(t>=1)playTween=null;
+    dirty=true;
+  }
+  if(turn){const t=Math.min(1,(now-turn.start)/turn.duration),ease=evaluateEase(params.turnEase,params.turnBez,t);rotation=turn.from+(turn.to-turn.from)*ease;if(t>=1){rotation=turn.to;displayIndex=selectedIndex;turn=null;}dirty=true;}
+  if(detailTween){if(now-detailTween.start>=detailTween.duration)detailTween=null;dirty=true;}
+  const target=showTitles?1:0,change=reducedMotion.matches||params.revealMs===0?1:dt*1000/params.revealMs;
+  if(revealPhase!==target){revealPhase=target>revealPhase?Math.min(target,revealPhase+change):Math.max(target,revealPhase-change);reveal=Math.max(0,Math.min(1,evaluateEase(params.revealEase,params.revealBez,revealPhase)));dirty=true;}
+  if(playing&&!document.hidden){elapsed=Number.isFinite(audio.currentTime)?audio.currentTime:0;dirty=true;}
+  if(dirty){dirty=false;try{draw();}catch(error){fail('Не удалось отрисовать WebGL-сцену: '+error.message);return;}}
+  if(turn||playTween||detailTween||revealPhase!==target||(playing&&!document.hidden))frame=requestAnimationFrame(tick);
+  else lastTime=0;
+}
+canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLost=true;if(frame)cancelAnimationFrame(frame);frame=0;failure.textContent='WebGL приостановлен браузером. Восстанавливаем сцену…';failure.hidden=false;});
+canvas.addEventListener('webglcontextrestored',()=>{contextLost=false;try{initializeGL();lastTime=0;invalidate();}catch(error){fail(error.message);}});
+const resizeObserver=new ResizeObserver(invalidate);
+resizeObserver.observe(scene);
+// Вертикальная прокрутка сужает родителя, даже если min-width сцены ещё старый.
+resizeObserver.observe(document.getElementById('player'));
+window.addEventListener('resize',invalidate);
+reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches){if(turn){rotation=turn.to;displayIndex=selectedIndex;turn=null;}playMorph=playMorphTarget=playing?1:0;playTween=null;detailTween=null;}invalidate();});
+try{initializeGL();invalidate();}catch(error){fail(error.message);}
+loadFonts().catch(()=>{});
+})();
+</script>
+<script src="./panel.js"></script>
+<script src="./panel-lib/obyavlenie.js"></script>
+<script src="./panel-lib/toggle.js"></script>
+<script src="./panel-lib/schyot.js"></script>
+<script src="./panel-lib/zametka.js"></script>
+<script>
+(async () => {
+  'use strict';
+  const api=window.PlayerStand;
+  const PANEL_KEY='osnova-player-ring-kreator-panel-v1';
+  // В панель входят только эти двенадцать величин. Скрытые параметры эффекта
+  // остаются в каноническом хранилище PlayerStand и здесь не сбрасываются.
+  const keys=[
+    'titleSize','titleFace','metadataSize','metadataFace','playCircleDiameter','playButtonSize',
+    'gapProgressTimer','gapTimerAlbum','gapAlbumCredits',
+    'gapCreditsTitles','gapTitlesStamps','gapStampsNumbers'
+  ];
+  const toPanel=(key,value)=>value,fromPanel=(key,value)=>value;
+  const P=Object.fromEntries(keys.map(key=>[key,api.params[key]]));
+  const factoryDefaults=Object.fromEntries(keys.map(key=>[key,api.defaults[key]]));
+  // Эталон панели — отдельный от текущего состояния набор. Он не меняет
+  // скрытые параметры плеера и не отправляет заявку локальному серверу.
+  function createPanelDefaultsStore(storage,key,keys,fields,factoryDefaults){
+    function clean(values,strict=false){
+      const result={...factoryDefaults};
+      for(const name of keys){
+        const field=fields.get(name),value=values?.[name];
+        const valid=field?.type==='range'
+          ? typeof value==='number'&&Number.isFinite(value)&&value>=field.min&&value<=field.max
+          : field?.type==='select'&&field.options.some(option=>option.value===value);
+        if(valid)result[name]=value;
+        else if(strict)throw new Error('Некорректное значение: '+name);
+      }
+      return result;
+    }
+    return {
+      read(){
+        try{const saved=JSON.parse(storage.getItem(key)||'null');return saved?.version===1?clean(saved.params):{...factoryDefaults};}
+        catch{return {...factoryDefaults};}
+      },
+      save(values){
+        const params=clean(values,true);
+        storage.setItem(key,JSON.stringify({version:1,params}));
+        return params;
+      }
+    };
+  }
+  const defaultsStore=createPanelDefaultsStore(
+    {getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},
+    PANEL_KEY+'-defaults-v1',keys,new Map(api.schema.flatMap(group=>group.fields).map(field=>[field.key,field])),factoryDefaults
+  );
+  const D=defaultsStore.read();
+  const faces=api.schema.flatMap(group=>group.fields).find(field=>field.key==='titleFace').options.map(option=>[option.value,option.label]);
+  const ZAKON=[
+    ['h','Набор'],
+    ['g','Основной'],
+    ['titleSize','Кегль','кегль'],
+    ['titleFace','Начертание','выбор',{iz:faces}],
+    ['g','Дополнительный'],
+    ['metadataSize','Кегль','кегль'],
+    ['metadataFace','Начертание','выбор',{iz:faces}],
+    ['h','Плеер'],
+    ['g','Круг плей'],
+    ['playCircleDiameter','Диаметр','размер',{ot0:44,do:2000,shag:1}],
+    ['g','Знак плей / пауза'],
+    ['playButtonSize','Размер','длина',{ot0:12,do:160,shag:1}],
+    ['h','Между кольцами'],
+    ['g','Прогресс → таймер'],
+    ['gapProgressTimer','Зазор','зазор',{ot0:0,do:120}],
+    ['g','Таймер → группа и обложка'],
+    ['gapTimerAlbum','Зазор','зазор',{ot0:0,do:120}],
+    ['g','Группа и обложка → авторство'],
+    ['gapAlbumCredits','Зазор','зазор',{ot0:0,do:120}],
+    ['g','Авторство → названия треков'],
+    ['gapCreditsTitles','Зазор','зазор',{ot0:0,do:120}],
+    ['g','Названия треков → отметки времени'],
+    ['gapTitlesStamps','Зазор','зазор',{ot0:0,do:120}],
+    ['g','Отметки времени → номера'],
+    ['gapStampsNumbers','Зазор','зазор',{ot0:0,do:120}]
+  ];
+  const DESC={
+    titleSize:'Основной текст: номера треков, активное название, группа, альбом и текущий таймер. Кегль в пикселях; оси строк проходят по базовым линиям.',
+    titleFace:'Начертание основного текста Helvetica Neue. Полосы пересчитываются по размерам букв.',
+    metadataSize:'Дополнительный текст: авторство и релиз, A/B, неактивные названия и неподвижные отметки времени на альбоме. Кегль в пикселях.',
+    metadataFace:'Начертание дополнительного текста Helvetica Neue.',
+    playCircleDiameter:'Диаметр центрального круга плей в пикселях, задаваемый только этой ручкой. Полукруг прогресса и область перемотки изменяются вместе с ним. При переключении треков размер не меняется.',
+    playButtonSize:'Размер знака плей / пауза в пикселях. Настраивается независимо от диаметра центрального круга.',
+    gapProgressTimer:'Расстояние в пикселях между внешней границей шкалы прогресса и внутренней границей полосы текущего таймера.',
+    gapTimerAlbum:'Расстояние в пикселях между полосой текущего таймера и полосой группы, A/B, обложки и названия альбома.',
+    gapAlbumCredits:'Расстояние в пикселях между полосой группы и обложки и полосой авторства и релиза.',
+    gapCreditsTitles:'Расстояние в пикселях между полосой авторства и полосой названий треков.',
+    gapTitlesStamps:'Расстояние в пикселях между полосой названий треков и полосой неподвижных отметок времени на альбоме.',
+    gapStampsNumbers:'Расстояние в пикселях между полосой отметок времени и внешней полосой номеров. Ноль стыкует соседние границы.'
+  };
+  let panel,syncing=false,resetButton,referenceStatus,restoreSnapshot=null,restoreTimer=0;
+  function clearResetUndo(){
+    restoreSnapshot=null;clearTimeout(restoreTimer);
+    if(resetButton)resetButton.textContent='Сбросить настройки';
+  }
+  function copyFromPlayer(){
+    let changed=false;
+    keys.forEach(key=>{if(P[key]!==api.params[key]){P[key]=api.params[key];changed=true;}});
+    return changed;
+  }
+  function applyPanel(key){
+    if(syncing)return;
+    const changed=keys.includes(key)?[key]:['__reset','__vozvrat'].includes(key)?keys:[];
+    if(!changed.length)return;
+    if(keys.includes(key)){clearResetUndo();if(referenceStatus)referenceStatus.textContent='';}
+    const snapshot=Object.fromEntries(changed.map(name=>[name,P[name]]));
+    syncing=true;
+    try{
+      changed.forEach(name=>api.setParam(name,snapshot[name]));
+      copyFromPlayer();
+    }finally{syncing=false;}
+    if(panel){panel.obnovit();panel.save();}
+  }
+  try{await api.loadFont();}catch{}
+  copyFromPlayer();
+  panel=StendPanel.build({
+    storageKey:PANEL_KEY,params:P,defaults:D,zakon:ZAKON,desc:DESC,
+    onChange:applyPanel
+  });
+  panel.panel.classList.add('player-kreator-compact');
+  const compactStyle=document.createElement('style');
+  compactStyle.textContent=`
+    .player-kreator-compact .st-poisk-obl,
+    .player-kreator-compact .st-verh,
+    .player-kreator-compact .st-sost,
+    .player-kreator-compact .st-reset:not(.player-panel-action),
+    .player-kreator-compact .player-panel-extra,
+    .player-kreator-compact .st-shvat,
+    .player-kreator-compact .st-sec-znak,
+    .player-kreator-compact .st-grp-ch,
+    .player-kreator-compact .st-grp-schet{display:none!important}
+    .player-kreator-compact .st-sec,
+    .player-kreator-compact .st-grp-sh{cursor:default;pointer-events:none}
+    .player-kreator-compact .st-grp-imya{white-space:normal;line-height:1.35}
+    .player-kreator-compact .st-grp-sh:disabled{opacity:1}
+    .player-kreator-compact .player-panel-actions{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 24px;border-top:1px solid var(--st-border)}
+    .player-kreator-compact .player-panel-action{display:block;margin:0;width:100%;min-height:36px;font-size:11px;line-height:1.2;white-space:normal}
+    .player-kreator-compact .player-reference-status{grid-column:1/-1;margin:0;font-size:11px;line-height:1.35;color:var(--st-text)}
+    .player-kreator-compact .player-reference-status:empty{display:none}
+  `;
+  document.head.append(compactStyle);
+  // Штатными обработчиками снимаем прежний поиск и свёрнутость. Значения
+  // ручек при этом не меняются. После этого заголовки — подписи одной ленты.
+  panel.vyhod();
+  const search=panel.panel.querySelector('.st-poisk');
+  search.value='';
+  search.dispatchEvent(new Event('input',{bubbles:true}));
+  panel.telo.querySelectorAll('.st-sec[aria-expanded="false"],.st-grp-sh[aria-expanded="false"]').forEach(heading=>heading.click());
+  panel.telo.querySelectorAll('.st-grp').forEach(group=>{
+    group.classList.remove('st-grp-zakryta','st-ne-nayden');
+    const body=group.querySelector(':scope > .st-grp-telo');
+    const heading=group.querySelector(':scope > .st-grp-sh');
+    if(body)body.hidden=false;
+    if(heading){heading.setAttribute('aria-expanded','true');heading.disabled=true;}
+  });
+  panel.telo.querySelectorAll(':scope > .card').forEach(card=>{
+    const heading=card.previousElementSibling;
+    const hasControls=Array.from(card.querySelectorAll('.row[data-k]')).some(row=>keys.includes(row.dataset.k));
+    if(!hasControls){
+      card.classList.add('player-panel-extra');
+      if(heading?.classList.contains('st-sec'))heading.classList.add('player-panel-extra');
+      return;
+    }
+    card.hidden=false;card.classList.remove('st-ne-nayden');
+    if(heading?.classList.contains('st-sec')){
+      heading.hidden=false;heading.classList.remove('st-closed','st-ne-nayden');
+      heading.removeAttribute('role');heading.removeAttribute('tabindex');heading.setAttribute('aria-expanded','true');
+    }
+  });
+  const referenceActions=document.createElement('div');referenceActions.className='player-panel-actions';
+  const referenceButton=document.createElement('button');referenceButton.type='button';
+  referenceButton.className='st-reset player-panel-action';referenceButton.textContent='Считать эталоном';
+  referenceButton.title='Сохранить текущие двенадцать настроек как умолчания панели в этом браузере.';
+  resetButton=document.createElement('button');resetButton.type='button';resetButton.className='st-reset player-panel-action';
+  resetButton.textContent='Сбросить настройки';resetButton.title='Вернуться к сохранённому эталону. После сброса можно отменить действие в течение 6 секунд.';
+  referenceStatus=document.createElement('p');referenceStatus.className='player-reference-status';referenceStatus.setAttribute('role','status');
+  referenceButton.addEventListener('click',()=>{
+    try{
+      const snapshot=Object.fromEntries(keys.map(key=>[key,api.params[key]]));
+      const saved=defaultsStore.save(snapshot);
+      clearResetUndo();Object.assign(D,saved);panel.obnovit();
+      referenceStatus.textContent='Эталон сохранён в этом браузере.';
+    }catch{
+      referenceStatus.textContent='Не удалось сохранить эталон. Предыдущий эталон не изменён.';
+    }
+  });
+  resetButton.addEventListener('click',()=>{
+    if(restoreSnapshot){
+      const snapshot=restoreSnapshot;clearResetUndo();Object.assign(P,snapshot);applyPanel('__vozvrat');
+      referenceStatus.textContent='Прежние настройки возвращены.';return;
+    }
+    const snapshot=Object.fromEntries(keys.map(key=>[key,api.params[key]]));
+    const changed=keys.some(key=>snapshot[key]!==D[key]);
+    Object.assign(P,D);applyPanel('__reset');
+    referenceStatus.textContent='Настройки возвращены к эталону.';
+    if(changed){
+      restoreSnapshot=snapshot;resetButton.textContent='Отменить сброс';
+      restoreTimer=setTimeout(clearResetUndo,6000);
+    }
+  });
+  referenceActions.append(resetButton,referenceButton,referenceStatus);panel.panel.append(referenceActions);
+  // URL-сброс затрагивает только двенадцать показанных настроек.
+  if(/[?&]reset/.test(location.search))applyPanel('__reset');
+  window.PlayerKreator={panel,params:P,defaults:D,zakon:ZAKON,toPanel,fromPanel,apply:applyPanel};
+  api.subscribe(()=>{
+    if(!syncing&&copyFromPlayer()){panel.obnovit();panel.save();}
+  });
+  panel.pokazat(true);
+})();
+</script>
+</body>
+</html>

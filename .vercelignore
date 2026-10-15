@@ -1,0 +1,12 @@
+backups/
+.git/
+.vercel/
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+secrets*.json
+private/
+Моё/
+node_modules/

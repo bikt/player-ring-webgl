@@ -1,0 +1,16 @@
+# Личные данные и локальные настройки не публикуются.
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+secrets*.json
+private/
+Моё/
+node_modules/
+.DS_Store
+Thumbs.db
+backups/
+.vercel/
+.openai/
+*.log
