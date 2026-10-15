@@ -57,7 +57,7 @@ A по центру слева, B справа.
 Обложка с наложенной подписью центрируются внутри общей полосы альбома.
 Заливка и обводка круговых полос выключены, геометрия текста и зазоров сохраняется.
 Все неактивные названия, номера, отметки, разделители и стороны A/B
-рисуются с непрозрачностью 40% — то есть прозрачностью 60%.
+рисуются с общей непрозрачностью из панели; по умолчанию 40%.
 Библиотека подключена локально. Настройки сохраняются с переносом прежних значений.
 -->
 <html lang="ru">
@@ -144,10 +144,10 @@ const FONT_FACES=Object.fromEntries([
 const FONT_FAMILY='Player Helvetica Neue';
 const TEXT_FACE_KEYS=['titleFace','metadataFace'];
 const RING_GAPS={timer:'gapProgressTimer',album:'gapTimerAlbum',credits:'gapAlbumCredits',titles:'gapCreditsTitles',stamps:'gapTitlesStamps',numbers:'gapStampsNumbers'};
-const INACTIVE_TRACK_OPACITY=.4; // Все неактивные элементы: 40% непрозрачности.
+const INACTIVE_TRACK_OPACITY=.4; // Начальное значение общей ручки: 40%.
 const DEFAULTS = Object.freeze({
   discScale:.88, ringScale:1, centerX:.50, centerY:.51, titleRadius:.80, titleSeparation:.5, bottomLabelRadius:.56, coverScale:2, metadataGap:.078, centerRadius:.26,
-  // Текущие 12 параметров панели — эталон стенда от 15.10.2026.
+  // Текущие 13 параметров панели — эталон стенда от 15.10.2026.
   // Эти умолчания применяются и при первом открытии в другом браузере.
   titleSize:32, metadataSize:14, titleFace:'black', metadataFace:'regular',
   turnMs:650, easePower:3, revealMs:180,
@@ -157,7 +157,7 @@ const DEFAULTS = Object.freeze({
   dragGain:1,dragThreshold:6,
   turnEase:'степенная', turnBez:[.22,.61,.36,1], revealEase:'равномерная', revealBez:[0,0,1,1],
   background:'#181818', textColor:'#ffffff', numberColor:'#ffffff', titleColor:'#ffffff', metadataColor:'#ffffff',
-  albumColor:'#ffffff', controlColor:'#ffffff', progressColor:'#ffffff', progressTrackColor:'#666666', progressDivisions:10, inactiveOpacity:.4,
+  albumColor:'#ffffff', controlColor:'#ffffff', progressColor:'#ffffff', progressTrackColor:'#666666', progressDivisions:10, inactiveOpacityPercent:INACTIVE_TRACK_OPACITY*100,
   seekStepMs:1000,trackWheelMs:240,wheelThreshold:40,
   schemeVisible:true,schemeFill:0,schemeStrokeOpacity:.35,schemeStroke:0,
   gapProgressTimer:0,gapTimerAlbum:5,gapAlbumCredits:5,
@@ -222,7 +222,7 @@ const SCHEMA = [
     {key:'albumColor',label:'Альбом и группа',type:'color'},{key:'controlColor',label:'Плей / пауза',type:'color'},
     {key:'progressColor',label:'Пройденный путь',type:'color'},
     {key:'progressTrackColor',label:'Шкала прогресса',type:'color'},
-    {key:'inactiveOpacity',label:'Остальные треки',type:'range',min:.1,max:1,step:.01}
+    {key:'inactiveOpacityPercent',label:'Непрозрачность неактивных',type:'range',min:0,max:100,step:1,unit:'%'}
   ]}
 ];
 // Основные десять треков, без бонусов Deluxe:
@@ -1142,18 +1142,19 @@ function draw(){
   const {titleSize:activeSize,metadataSize}=params;
   const lineWidth=Math.max(.7,baseR*.003);
   const visible=sideIndices();
+  const inactiveOpacity=params.inactiveOpacityPercent/100;
   for(let slot=0;slot<visible.length;slot++){
     const i=visible[slot];
     const angle=slot*TAU/visible.length+rotation-Math.PI/2,x=cx+Math.cos(angle)*r,y=cy+Math.sin(angle)*r;
-    const active=i===selectedIndex,opacity=active?1:INACTIVE_TRACK_OPACITY;
+    const active=i===selectedIndex,opacity=active?1:inactiveOpacity;
     const color=rgba(params.numberColor,opacity),visibleTitle=active?1:reveal;
     const numberProfile=numberProfiles[i];
     plainText(String(i+1),x-(numberProfile.left+numberProfile.right)/2,y+(numberProfile.ascent-numberProfile.descent)/2,activeSize,color,Infinity,params.titleFace);
     const numberHit=Math.max(44,numberProfile.ascent+numberProfile.descent+8);positionButton(numberButtons[i],x,y,numberHit,numberHit);
-    {const stamp=timeLabel(ALBUM_OFFSETS[i]),flip=Math.sin(angle)>.05,stampR=flip?stampEntries[i].flipR:stampEntries[i].normalR;arcText(stamp,cx,cy,stampR,angle,metadataSize,rgba(params.metadataColor,active?.9:INACTIVE_TRACK_OPACITY),Infinity,flip,params.metadataFace);}
+    {const stamp=timeLabel(ALBUM_OFFSETS[i]),flip=Math.sin(angle)>.05,stampR=flip?stampEntries[i].flipR:stampEntries[i].normalR;arcText(stamp,cx,cy,stampR,angle,metadataSize,rgba(params.metadataColor,active?.9:inactiveOpacity),Infinity,flip,params.metadataFace);}
     const flip=Math.sin(angle)>.05;
     // Кегль задан ручкой: длинное название не уменьшает только одну строку.
-    const titleColor=rgba(params.titleColor,visibleTitle*(active?1:INACTIVE_TRACK_OPACITY));
+    const titleColor=rgba(params.titleColor,visibleTitle*(active?1:inactiveOpacity));
     const titleR=flip?titleEntries[i].flipR:titleEntries[i].normalR;
     const text=active&&detailTween
       ?arcChaseText(detailTween.title,detailPhase(),cx,cy,titleR,activeSize,titleColor,params.titleFace,angle,flip)
@@ -1165,7 +1166,7 @@ function draw(){
     const localY=(metrics.descent-metrics.ascent)/2+(flip?-sag:sag)/2;
     positionButton(titleButtons[i],tx-Math.sin(titleAngle)*localY,ty+Math.cos(titleAngle)*localY,hitWidth,hitHeight,titleAngle);titleButtons[i].hidden=!(showTitles||active);
   }
-  const dividerColor=rgba(params.numberColor,INACTIVE_TRACK_OPACITY);
+  const dividerColor=rgba(params.numberColor,inactiveOpacity);
   for(const divider of inactiveTrackDividers(visible,selectedIndex,rotation,cx,cy,r,activeSize)){
     line(divider.x1,divider.y1,divider.x2,divider.y2,1,dividerColor);
   }
@@ -1199,7 +1200,7 @@ function draw(){
   positionButton(playButton,cx,cy,Math.max(44,centerR*.6),Math.max(44,centerR*.6));
   sideButtons.forEach((b,i)=>{
     const x=cx+(i-(sideCount-1)/2)*sideOffset*2,profile=sideProfiles[i];
-    plainText(sideLabel(i),x-(profile.left+profile.right)/2,sideY+(profile.ascent-profile.descent)/2,metadataSize,rgba(params.albumColor,i===activeSide?1:INACTIVE_TRACK_OPACITY),Infinity,params.metadataFace);
+    plainText(sideLabel(i),x-(profile.left+profile.right)/2,sideY+(profile.ascent-profile.descent)/2,metadataSize,rgba(params.albumColor,i===activeSide?1:inactiveOpacity),Infinity,params.metadataFace);
     positionButton(b,x,sideY,44,Math.max(44,profile.ascent+profile.descent+8));
   });
   gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
@@ -1260,10 +1261,10 @@ loadFonts().catch(()=>{});
   'use strict';
   const api=window.PlayerStand;
   const PANEL_KEY='osnova-player-ring-kreator-panel-v1';
-  // В панель входят только эти двенадцать величин. Скрытые параметры эффекта
+  // В панель входят только эти тринадцать величин. Скрытые параметры эффекта
   // остаются в каноническом хранилище PlayerStand и здесь не сбрасываются.
   const keys=[
-    'titleSize','titleFace','metadataSize','metadataFace','playCircleDiameter','playButtonSize',
+    'titleSize','titleFace','metadataSize','metadataFace','playCircleDiameter','playButtonSize','inactiveOpacityPercent',
     'gapProgressTimer','gapTimerAlbum','gapAlbumCredits',
     'gapCreditsTitles','gapTitlesStamps','gapStampsNumbers'
   ];
@@ -1316,6 +1317,8 @@ loadFonts().catch(()=>{});
     ['playCircleDiameter','Диаметр','размер',{ot0:44,do:2000,shag:1}],
     ['g','Знак плей / пауза'],
     ['playButtonSize','Размер','длина',{ot0:12,do:160,shag:1}],
+    ['g','Неактивные элементы'],
+    ['inactiveOpacityPercent','Непрозрачность','сила',{ot0:0,do:100,shag:1}],
     ['h','Между кольцами'],
     ['g','Прогресс → таймер'],
     ['gapProgressTimer','Зазор','зазор',{ot0:0,do:120}],
@@ -1337,6 +1340,7 @@ loadFonts().catch(()=>{});
     metadataFace:'Начертание дополнительного текста Helvetica Neue.',
     playCircleDiameter:'Диаметр центрального круга плей в пикселях, задаваемый только этой ручкой. Полукруг прогресса и область перемотки изменяются вместе с ним. При переключении треков размер не меняется.',
     playButtonSize:'Размер знака плей / пауза в пикселях. Настраивается независимо от диаметра центрального круга.',
+    inactiveOpacityPercent:'Общая непрозрачность неактивных названий, номеров, отметок времени, разделителей и стороны A/B. 0% — невидимые, 100% — полностью непрозрачные.',
     gapProgressTimer:'Расстояние в пикселях между внешней границей шкалы прогресса и внутренней границей полосы текущего таймера.',
     gapTimerAlbum:'Расстояние в пикселях между полосой текущего таймера и полосой группы, A/B, обложки и названия альбома.',
     gapAlbumCredits:'Расстояние в пикселях между полосой группы и обложки и полосой авторства и релиза.',
@@ -1426,7 +1430,7 @@ loadFonts().catch(()=>{});
   const referenceActions=document.createElement('div');referenceActions.className='player-panel-actions';
   const referenceButton=document.createElement('button');referenceButton.type='button';
   referenceButton.className='st-reset player-panel-action';referenceButton.textContent='Считать эталоном';
-  referenceButton.title='Сохранить текущие двенадцать настроек как умолчания панели в этом браузере.';
+  referenceButton.title='Сохранить текущие тринадцать настроек как умолчания панели в этом браузере.';
   resetButton=document.createElement('button');resetButton.type='button';resetButton.className='st-reset player-panel-action';
   resetButton.textContent='Сбросить настройки';resetButton.title='Вернуться к сохранённому эталону. После сброса можно отменить действие в течение 6 секунд.';
   referenceStatus=document.createElement('p');referenceStatus.className='player-reference-status';referenceStatus.setAttribute('role','status');
@@ -1455,7 +1459,7 @@ loadFonts().catch(()=>{});
     }
   });
   referenceActions.append(resetButton,referenceButton,referenceStatus);panel.panel.append(referenceActions);
-  // URL-сброс затрагивает только двенадцать показанных настроек.
+  // URL-сброс затрагивает только тринадцать показанных настроек.
   if(/[?&]reset/.test(location.search))applyPanel('__reset');
   window.PlayerKreator={panel,params:P,defaults:D,zakon:ZAKON,toPanel,fromPanel,apply:applyPanel};
   api.subscribe(()=>{
