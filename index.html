@@ -56,7 +56,8 @@ A по центру слева, B справа.
 Нулевой зазор стыкует полосы; увеличение двигает внешние круги вместе с текстом.
 Обложка с наложенной подписью центрируются внутри общей полосы альбома.
 Заливка и обводка круговых полос выключены, геометрия текста и зазоров сохраняется.
-Неактивные названия, номера и отметки времени рисуются с непрозрачностью 60%.
+Все неактивные названия, номера, отметки, разделители и стороны A/B
+рисуются с непрозрачностью 60% — то есть прозрачностью 40%.
 Библиотека подключена локально. Настройки сохраняются с переносом прежних значений.
 -->
 <html lang="ru">
@@ -143,7 +144,7 @@ const FONT_FACES=Object.fromEntries([
 const FONT_FAMILY='Player Helvetica Neue';
 const TEXT_FACE_KEYS=['titleFace','metadataFace'];
 const RING_GAPS={timer:'gapProgressTimer',album:'gapTimerAlbum',credits:'gapAlbumCredits',titles:'gapCreditsTitles',stamps:'gapTitlesStamps',numbers:'gapStampsNumbers'};
-const INACTIVE_TRACK_OPACITY=.6; // без ручки: значение 60% явно задано пользователем.
+const INACTIVE_TRACK_OPACITY=.6; // Все неактивные элементы: 40% прозрачности.
 const DEFAULTS = Object.freeze({
   discScale:.88, ringScale:1, centerX:.50, centerY:.51, titleRadius:.80, titleSeparation:.5, bottomLabelRadius:.56, coverScale:2, metadataGap:.078, centerRadius:.26,
   // Текущие 12 параметров панели — эталон стенда от 15.10.2026.
@@ -156,7 +157,7 @@ const DEFAULTS = Object.freeze({
   dragGain:1,dragThreshold:6,
   turnEase:'степенная', turnBez:[.22,.61,.36,1], revealEase:'равномерная', revealBez:[0,0,1,1],
   background:'#181818', textColor:'#ffffff', numberColor:'#ffffff', titleColor:'#ffffff', metadataColor:'#ffffff',
-  albumColor:'#ffffff', controlColor:'#ffffff', progressColor:'#ffffff', progressTrackColor:'#666666', progressDivisions:10, inactiveOpacity:.68,
+  albumColor:'#ffffff', controlColor:'#ffffff', progressColor:'#ffffff', progressTrackColor:'#666666', progressDivisions:10, inactiveOpacity:.6,
   seekStepMs:1000,trackWheelMs:240,wheelThreshold:40,
   schemeVisible:true,schemeFill:0,schemeStrokeOpacity:.35,schemeStroke:0,
   gapProgressTimer:0,gapTimerAlbum:5,gapAlbumCredits:5,
@@ -1198,7 +1199,7 @@ function draw(){
   positionButton(playButton,cx,cy,Math.max(44,centerR*.6),Math.max(44,centerR*.6));
   sideButtons.forEach((b,i)=>{
     const x=cx+(i-(sideCount-1)/2)*sideOffset*2,profile=sideProfiles[i];
-    plainText(sideLabel(i),x-(profile.left+profile.right)/2,sideY+(profile.ascent-profile.descent)/2,metadataSize,rgba(params.albumColor,i===activeSide?1:params.inactiveOpacity),Infinity,params.metadataFace);
+    plainText(sideLabel(i),x-(profile.left+profile.right)/2,sideY+(profile.ascent-profile.descent)/2,metadataSize,rgba(params.albumColor,i===activeSide?1:INACTIVE_TRACK_OPACITY),Infinity,params.metadataFace);
     positionButton(b,x,sideY,44,Math.max(44,profile.ascent+profile.descent+8));
   });
   gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
