@@ -57,7 +57,7 @@ A по центру слева, B справа.
 Обложка с наложенной подписью центрируются внутри общей полосы альбома.
 Заливка и обводка круговых полос выключены, геометрия текста и зазоров сохраняется.
 Все неактивные названия, номера, отметки, разделители и стороны A/B
-рисуются с общей непрозрачностью из панели; по умолчанию 40%.
+рисуются с общей непрозрачностью из панели; по умолчанию 25%.
 Библиотека подключена локально. Настройки сохраняются с переносом прежних значений.
 -->
 <html lang="ru">
@@ -144,7 +144,7 @@ const FONT_FACES=Object.fromEntries([
 const FONT_FAMILY='Player Helvetica Neue';
 const TEXT_FACE_KEYS=['titleFace','metadataFace'];
 const RING_GAPS={timer:'gapProgressTimer',album:'gapTimerAlbum',credits:'gapAlbumCredits',titles:'gapCreditsTitles',stamps:'gapTitlesStamps',numbers:'gapStampsNumbers'};
-const INACTIVE_TRACK_OPACITY=.4; // Начальное значение общей ручки: 40%.
+const INACTIVE_TRACK_OPACITY=.25; // Эталон текущей панели: 25% непрозрачности.
 const DEFAULTS = Object.freeze({
   discScale:.88, ringScale:1, centerX:.50, centerY:.51, titleRadius:.80, titleSeparation:.5, bottomLabelRadius:.56, coverScale:2, metadataGap:.078, centerRadius:.26,
   // Текущие 13 параметров панели — эталон стенда от 15.10.2026.
