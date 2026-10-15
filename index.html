@@ -57,7 +57,7 @@ A по центру слева, B справа.
 Обложка с наложенной подписью центрируются внутри общей полосы альбома.
 Заливка и обводка круговых полос выключены, геометрия текста и зазоров сохраняется.
 Все неактивные названия, номера, отметки, разделители и стороны A/B
-рисуются с непрозрачностью 60% — то есть прозрачностью 40%.
+рисуются с непрозрачностью 40% — то есть прозрачностью 60%.
 Библиотека подключена локально. Настройки сохраняются с переносом прежних значений.
 -->
 <html lang="ru">
@@ -144,7 +144,7 @@ const FONT_FACES=Object.fromEntries([
 const FONT_FAMILY='Player Helvetica Neue';
 const TEXT_FACE_KEYS=['titleFace','metadataFace'];
 const RING_GAPS={timer:'gapProgressTimer',album:'gapTimerAlbum',credits:'gapAlbumCredits',titles:'gapCreditsTitles',stamps:'gapTitlesStamps',numbers:'gapStampsNumbers'};
-const INACTIVE_TRACK_OPACITY=.6; // Все неактивные элементы: 40% прозрачности.
+const INACTIVE_TRACK_OPACITY=.4; // Все неактивные элементы: 40% непрозрачности.
 const DEFAULTS = Object.freeze({
   discScale:.88, ringScale:1, centerX:.50, centerY:.51, titleRadius:.80, titleSeparation:.5, bottomLabelRadius:.56, coverScale:2, metadataGap:.078, centerRadius:.26,
   // Текущие 12 параметров панели — эталон стенда от 15.10.2026.
@@ -157,7 +157,7 @@ const DEFAULTS = Object.freeze({
   dragGain:1,dragThreshold:6,
   turnEase:'степенная', turnBez:[.22,.61,.36,1], revealEase:'равномерная', revealBez:[0,0,1,1],
   background:'#181818', textColor:'#ffffff', numberColor:'#ffffff', titleColor:'#ffffff', metadataColor:'#ffffff',
-  albumColor:'#ffffff', controlColor:'#ffffff', progressColor:'#ffffff', progressTrackColor:'#666666', progressDivisions:10, inactiveOpacity:.6,
+  albumColor:'#ffffff', controlColor:'#ffffff', progressColor:'#ffffff', progressTrackColor:'#666666', progressDivisions:10, inactiveOpacity:.4,
   seekStepMs:1000,trackWheelMs:240,wheelThreshold:40,
   schemeVisible:true,schemeFill:0,schemeStrokeOpacity:.35,schemeStroke:0,
   gapProgressTimer:0,gapTimerAlbum:5,gapAlbumCredits:5,
