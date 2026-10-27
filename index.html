@@ -32,7 +32,7 @@
 обложки по центру, с настоящим смешиванием Difference в WebGL.
 A по центру слева, B справа.
 Расстояние между каждой парой соседних полос задаётся отдельно в пикселях.
-Обложка — квадрат 50 × 50 CSS-пикселей, изображение кадрируется без растяжения.
+Обложка — квадрат 70 × 70 CSS-пикселей, изображение кадрируется без растяжения.
 Гарнитура — Helvetica Neue. У каждой группы со своим кеглем своё начертание.
 Дополнительной разрядки нет: шаг знака берётся из метрики гарнитуры.
 Авторство, дата и тип выпуска идут одной строкой по общей окружности.
@@ -146,17 +146,19 @@ const FONT_FACES=Object.fromEntries([
   ['heavy-italic','Heavy Italic',800,'italic'],['black-italic','Black Italic',900,'italic']
 ].map(([key,label,weight,style])=>[key,{label,weight,style}]));
 const FONT_FAMILY='Player Helvetica Neue';
-const TEXT_FACE_KEYS=['titleFace','metadataFace','creditFace'];
+const TEXT_FACE_KEYS=['titleFace','metadataFace','creditFace','albumFace'];
 const RING_GAPS={timer:'gapProgressTimer',album:'gapTimerAlbum',group:'gapAlbumCredits',titles:'gapCreditsTitles',stamps:'gapTitlesStamps',numbers:'gapStampsNumbers'};
 const INACTIVE_TRACK_OPACITY=.25; // Эталон текущей панели: 25% непрозрачности.
 const DEFAULTS = Object.freeze({
   discScale:.88, ringScale:1, centerX:.50, centerY:.51, titleRadius:.80, titleSeparation:.5, bottomLabelRadius:.56, coverScale:2, metadataGap:.078, centerRadius:.26,
-  // Текущие 18 параметров панели — эталон стенда от 27.10.2026.
+  // Текущие 23 параметра панели — эталон стенда от 27.10.2026.
   // Эти умолчания применяются и при первом открытии в другом браузере.
   titleSize:24, metadataSize:16, creditSize:24, titleFace:'medium', metadataFace:'light',creditFace:'medium',
+  albumSize:24,albumFace:'medium',sideSize:16,
+  sideMs:850,sideEase:'степенная',
   turnMs:650, easePower:3, revealMs:180,
   chaseCycles:1,chaseMs:650,chaseEase:'равномерная',chaseBez:[0,0,1,1],
-  playCircleDiameter:270,playButtonSize:18,
+  playCircleDiameter:328,playButtonSize:16,
   playIconScale:.45,playIconStroke:1,playIconMs:240,playIconEase:'bezier',playIconBez:[.4,0,.2,1],
   dragGain:1,dragThreshold:6,
   turnEase:'степенная', turnBez:[.22,.61,.36,1], revealEase:'равномерная', revealBez:[0,0,1,1],
@@ -165,8 +167,8 @@ const DEFAULTS = Object.freeze({
   seekStepMs:1000,trackWheelMs:240,wheelThreshold:40,
   schemeVisible:true,schemeFill:0,schemeStrokeOpacity:.35,schemeStroke:0,ringBoundaries:false,
   waveHeight:18,waveLength:100,
-  gapProgressTimer:23,gapTimerAlbum:0,gapAlbumCredits:0,
-  gapCreditsTitles:0,gapTitlesStamps:36,gapStampsNumbers:0,
+  gapProgressTimer:50,gapTimerAlbum:0,gapAlbumCredits:0,
+  gapCreditsTitles:0,gapTitlesStamps:50,gapStampsNumbers:0,
   band:'GoGo Penguin', album:'v2.0'
 });
 const SCHEMA = [
@@ -201,9 +203,13 @@ const SCHEMA = [
     {key:'titleSize',label:'1 · Основной текст',type:'range',min:6,max:48,step:1,unit:'px'},
     {key:'metadataSize',label:'2 · Дополнительный текст',type:'range',min:6,max:48,step:1,unit:'px'},
     {key:'creditSize',label:'Авторство и релиз',type:'range',min:6,max:48,step:1,unit:'px'},
+    {key:'albumSize',label:'Название альбома',type:'range',min:6,max:96,step:1,unit:'px'},
+    {key:'sideSize',label:'Стороны пластинки',type:'range',min:6,max:48,step:1,unit:'px'},
     {key:'band',label:'Группа',type:'text'},{key:'album',label:'Альбом',type:'text'}
   ]},
   {title:'Движение',fields:[
+    {key:'sideMs',label:'Смена стороны',type:'range',min:0,max:4000,step:10,unit:'мс'},
+    {key:'sideEase',label:'Характер движения',type:'select',options:[{value:'равномерная',label:'Равномерно'},{value:'степенная',label:'С замедлением'},{value:'bezier',label:'Безье · плавный старт и остановка'}]},
     {key:'turnMs',label:'Время поворота',type:'range',min:0,max:3250,step:25,unit:'мс'},
     {key:'easePower',label:'Замедление к остановке',type:'range',min:1,max:5,step:.1,unit:'×'},
     {key:'revealMs',label:'Время раскрытия названий',type:'range',min:0,max:1000,step:10,unit:'мс'}
@@ -423,6 +429,17 @@ function updateMusicPulse(dt){
 const durationFor=index=>audioDurations.get(index)??tracks[index].duration;
 const subscribers=new Set(),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let activeSide=0,selectedIndex=0,displayIndex=0,playing=false,elapsed=0,rotation=0;
+let sideTween=null;
+function sideLayers(now=performance.now(),kind='stamps'){
+  const current={indices:sideIndices(),selected:selectedIndex,rotation,opacity:1,incoming:true};
+  if(!sideTween)return [current];
+  const delay=kind==='stamps'?200:0;
+  const t=Math.min(1,Math.max(0,(now-sideTween.start-delay)/sideTween.duration));
+  const ease=evaluateEase(sideTween.ease,[.42,0,.58,1],t),travel=sideTween.direction*Math.PI*2/3;
+  return [...(kind==='numbers'?sideTween.outgoingNumbers:sideTween.outgoing).map(layer=>({...layer,incoming:false,
+    rotation:layer.rotation+travel*ease,opacity:layer.opacity*(1-ease)})),
+    {...current,rotation:rotation-travel*(1-ease),opacity:ease}];
+}
 const sideMemory=new Map();
 const sideCount=Math.ceil(tracks.length/SIDE_CAPACITY);
 const sideLabel=side=>String.fromCharCode(65+side);
@@ -446,6 +463,9 @@ function revealTitles(){if(!showTitles){showTitles=true;invalidate();}}
 function hideTitles(){if(showTitles){showTitles=false;invalidate();}}
 function setSide(side,{animateDetails=true}={}){
   if(!Number.isInteger(side)||side<0||side>=sideCount||side===activeSide)return;
+  const outgoing=sideLayers().map(layer=>({...layer,indices:layer.indices.slice()}));
+  const outgoingNumbers=sideLayers(performance.now(),'numbers').map(layer=>({...layer,indices:layer.indices.slice()}));
+  const direction=side>activeSide?1:-1;
   const before=animateDetails?displayedDetailRows():null;
   const beforeTitle=animateDetails?displayedActiveTitle():null;
   sideMemory.set(activeSide,{selectedIndex,elapsed:loadedIndex===selectedIndex?audio.currentTime:elapsed});
@@ -454,6 +474,7 @@ function setSide(side,{animateDetails=true}={}){
   selectedIndex=remembered?.selectedIndex??sideStart();displayIndex=selectedIndex;
   elapsed=remembered?.elapsed??0;playing=false;turn=null;
   rotation=-(selectedIndex-sideStart())*Math.PI*2/sideIndices().length;
+  sideTween=reducedMotion.matches||params.sideMs===0?null:{outgoing,outgoingNumbers,direction,start:performance.now(),duration:params.sideMs,ease:params.sideEase};
   showTitles=false;reveal=revealPhase=0;
   loadAudio(selectedIndex,elapsed);
   if(animateDetails)beginDetailTransition(before,beforeTitle);
@@ -469,13 +490,13 @@ function shortestRingDelta(angle) {
 function animateToSelected() {
   const target = -(selectedIndex - sideStart()) * Math.PI * 2 / sideIndices().length;
   const delta = shortestRingDelta(target - rotation);
-  const duration = reducedMotion.matches ? 0 : params.turnMs;
+  const duration = reducedMotion.matches ? 0 : params.sideMs;
   if (duration === 0 || Math.abs(delta) < 1e-7) {
     rotation += delta;
     displayIndex = selectedIndex;
     turn = null;
   } else {
-    turn = { from:rotation, to:rotation + delta, start:performance.now(), duration };
+    turn = { from:rotation, to:rotation + delta, start:performance.now(), duration,ease:params.sideEase };
   }
   invalidate();
 }
@@ -486,6 +507,7 @@ function selectTrack(index) {
   const previousIndex=selectedIndex,before=displayedDetailRows(),beforeTitle=displayedActiveTitle();
   const continuePlaying = playing;
   const nextSide = Math.floor(index / SIDE_CAPACITY);
+  if(nextSide===activeSide&&index!==selectedIndex)sideTween=null;
   if (nextSide !== activeSide) setSide(nextSide,{animateDetails:false});
   if (index === selectedIndex) {
     // Текущий трек не загружаем заново: положение аудио и проигрывание
@@ -937,7 +959,7 @@ function glyphQuad(x,y,size,angle,color,glyph,scaleX=1,mode=1){
 }
 function textWidth(text,size,face=params.titleFace){return Array.from(text).reduce((n,c)=>n+glyphFor(c,face).width*size,0);}
 function fit(text,size,maxWidth,face=params.titleFace){return Math.min(size,maxWidth/Math.max(1,textWidth(text,1,face)));}
-function plainText(text,x,y,size,color,maxWidth=Infinity,face=params.titleFace,mode=1){size=fit(text,size,maxWidth,face);const width=textWidth(text,size,face);let at=-width/2;for(const char of Array.from(text)){const glyph=glyphFor(char,face);const advance=glyph.width*size;glyphQuad(x+at+advance/2,y,size,0,color,glyph,1,mode);at+=advance;}return width;}
+function plainText(text,x,y,size,color,maxWidth=Infinity,face=params.titleFace,mode=1,angle=0){size=fit(text,size,maxWidth,face);const width=textWidth(text,size,face);let at=-width/2;for(const char of Array.from(text)){const glyph=glyphFor(char,face);const advance=glyph.width*size,offset=at+advance/2;glyphQuad(x+offset*Math.cos(angle),y+offset*Math.sin(angle),size,angle,color,glyph,1,mode);at+=advance;}return width;}
 function arcText(text,cx,cy,r,angle,size,color,maxAngle,flip=false,face=params.titleFace){
   r=Math.max(1,r);size=fit(text,size,r*maxAngle,face);const width=textWidth(text,size,face);let at=-width/2;const direction=flip?-1:1;
   for(const char of Array.from(text)){const glyph=glyphFor(char,face),advance=glyph.width*size;const a=angle+direction*(at+advance/2)/r;glyphQuad(cx+Math.cos(a)*r,cy+Math.sin(a)*r,size,a+(flip?-Math.PI/2:Math.PI/2),color,glyph);at+=advance;}
@@ -1154,10 +1176,10 @@ function measure(){
   const stampProfile=stableContentProfile(ALBUM_OFFSETS.map(timeLabel),params.metadataSize,params.metadataFace);
   const stampProfiles=tracks.map(()=>stampProfile);
   const numberProfiles=tracks.map((_,i)=>contentProfile(String(i+1),params.titleSize,params.titleFace));
-  const groupProfile=contentProfile(params.band,params.titleSize,params.titleFace),albumProfile=contentProfile(params.album,params.titleSize,params.titleFace);
-  const sideProfiles=Array.from({length:sideCount},(_,i)=>contentProfile(sideLabel(i),params.metadataSize,params.metadataFace));
-  const coverW=50,coverH=50,lineWidth=Math.max(.7,baseR*.003);
-  // UV-кадрирование сохраняет пропорции исходника внутри квадрата 50×50.
+  const groupProfile=contentProfile(params.band,params.titleSize,params.titleFace),albumProfile=contentProfile(params.album,params.albumSize,params.albumFace);
+  const sideProfiles=Array.from({length:sideCount},(_,i)=>contentProfile(sideLabel(i),params.sideSize,params.metadataFace));
+  const coverW=70,coverH=70,lineWidth=Math.max(.7,baseR*.003);
+  // UV-кадрирование сохраняет пропорции исходника внутри квадрата 70×70.
   const imageRatio=coverImage.naturalWidth&&coverImage.naturalHeight?coverImage.naturalWidth/coverImage.naturalHeight:1;
   const cropX=imageRatio>1?(1-1/imageRatio)/2:0,cropY=imageRatio<1?(1-imageRatio)/2:0;
   const coverUV={u0:cropX,v0:cropY,u1:1-cropX,v1:1-cropY};
@@ -1169,6 +1191,11 @@ function measure(){
     const bands=[progressBand],nextInner=id=>bands[bands.length-1].outer+(gaps[RING_GAPS[id]]||0);
     const addArc=(id,profiles,canFlip=false)=>{const result=packedArcContent(id,nextInner(id),profiles,canFlip);bands.push(result.band);return result.entries;};
     const timerEntries=addArc('timer',[timerProfile],'only');
+    // Дополнительное кольцо в промежутке между таймлайном и прежним таймером.
+    const timerHeight=timerProfile.ascent+timerProfile.descent;
+    const timerInset=Math.max(0,((gaps.gapProgressTimer||0)-timerHeight)/2);
+    const innerTimer=packedArcContent('timerInner',progressOuter+timerInset,[timerProfile],'only');
+    bands.splice(1,0,innerTimer.band);
     const albumInner=nextInner('album');
     const halfCreditH=(creditProfile.ascent+creditProfile.descent)/2;
     const albumInset=Math.max(halfCreditH,...sideProfiles.map(profile=>(profile.right-profile.left)/2));
@@ -1188,7 +1215,7 @@ function measure(){
     const numberHalf=Math.max(...numberProfiles.map(profile=>Math.hypot((profile.right-profile.left)/2,(profile.ascent+profile.descent)/2)));
     const numbersBand=makePackedBand('numbers',nextInner('numbers'),numberHalf*2);bands.push(numbersBand);
     return {bands,centerR,r:numbersBand.radius,albumR,groupR,sideOffset:bands.find(band=>band.id==='group').radius,
-      rowRadii:[creditR,timerEntries[0].flipR],titleEntries,stampEntries,
+      rowRadii:[creditR,innerTimer.entries[0].flipR],titleEntries,stampEntries,
       titleR:titleEntries[0].normalR,timeR:stampEntries[0].normalR};
   };
   // Только значение панели. Общие очертания всех треков фиксируют полосы,
@@ -1234,15 +1261,30 @@ function draw(){
   const lineWidth=Math.max(.7,baseR*.003);
   const visible=sideIndices();
   const inactiveOpacity=params.inactiveOpacityPercent/100;
+  // Номера, отметки и разделители уезжают по своим неизменным осям.
+  for(const kind of ['stamps','numbers'])for(const layer of sideLayers(performance.now(),kind)){
+    for(let slot=0;slot<layer.indices.length;slot++){
+      const i=layer.indices[slot],angle=slot*TAU/layer.indices.length+layer.rotation-Math.PI/2;
+      const x=cx+Math.cos(angle)*r,y=cy+Math.sin(angle)*r,active=i===layer.selected;
+      const profile=numberProfiles[i],opacity=(active?1:inactiveOpacity)*layer.opacity;
+      if(kind==='numbers'){
+        const tangent=angle+(Math.sin(angle)>.05?-Math.PI/2:Math.PI/2);
+        const dx=-(profile.left+profile.right)/2,dy=(profile.ascent-profile.descent)/2;
+        plainText(String(i+1),x+dx*Math.cos(tangent)-dy*Math.sin(tangent),y+dx*Math.sin(tangent)+dy*Math.cos(tangent),activeSize,rgba(params.numberColor,opacity),Infinity,params.titleFace,1,tangent);
+        if(layer.incoming){const hit=Math.max(44,profile.ascent+profile.descent+8);positionButton(numberButtons[i],x,y,hit,hit,tangent);}
+      }
+      const flip=Math.sin(angle)>.05,stampR=flip?stampEntries[i].flipR:stampEntries[i].normalR;
+      if(kind==='stamps')arcText(timeLabel(ALBUM_OFFSETS[i]),cx,cy,stampR,angle,metadataSize,rgba(params.metadataColor,(active?.9:inactiveOpacity)*layer.opacity),Infinity,flip,params.metadataFace);
+    }
+    if(kind==='numbers')for(const divider of inactiveTrackDividers(layer.indices,layer.selected,layer.rotation,cx,cy,r,activeSize)){
+      line(divider.x1,divider.y1,divider.x2,divider.y2,1,rgba(params.numberColor,inactiveOpacity*layer.opacity));
+    }
+  }
   for(let slot=0;slot<visible.length;slot++){
     const i=visible[slot];
     const angle=slot*TAU/visible.length+rotation-Math.PI/2,x=cx+Math.cos(angle)*r,y=cy+Math.sin(angle)*r;
     const active=i===selectedIndex,opacity=active?1:inactiveOpacity;
     const color=rgba(params.numberColor,opacity),visibleTitle=active?1:reveal;
-    const numberProfile=numberProfiles[i];
-    plainText(String(i+1),x-(numberProfile.left+numberProfile.right)/2,y+(numberProfile.ascent-numberProfile.descent)/2,activeSize,color,Infinity,params.titleFace);
-    const numberHit=Math.max(44,numberProfile.ascent+numberProfile.descent+8);positionButton(numberButtons[i],x,y,numberHit,numberHit);
-    {const stamp=timeLabel(ALBUM_OFFSETS[i]),flip=Math.sin(angle)>.05,stampR=flip?stampEntries[i].flipR:stampEntries[i].normalR;arcText(stamp,cx,cy,stampR,angle,metadataSize,rgba(params.metadataColor,active?.9:inactiveOpacity),Infinity,flip,params.metadataFace);}
     const flip=Math.sin(angle)>.05;
     // Кегль задан ручкой: длинное название не уменьшает только одну строку.
     const titleColor=rgba(params.titleColor,visibleTitle*(active?1:inactiveOpacity));
@@ -1256,10 +1298,6 @@ function draw(){
     const titleAngle=angle+(flip?-Math.PI/2:Math.PI/2);
     const localY=(metrics.descent-metrics.ascent)/2+(flip?-sag:sag)/2;
     positionButton(titleButtons[i],tx-Math.sin(titleAngle)*localY,ty+Math.cos(titleAngle)*localY,hitWidth,hitHeight,titleAngle);titleButtons[i].hidden=!(showTitles||active);
-  }
-  const dividerColor=rgba(params.numberColor,inactiveOpacity);
-  for(const divider of inactiveTrackDividers(visible,selectedIndex,rotation,cx,cy,r,activeSize)){
-    line(divider.x1,divider.y1,divider.x2,divider.y2,1,dividerColor);
   }
   const rows=detailRows(),phase=detailPhase();
   rows.forEach((value,i)=>{
@@ -1275,22 +1313,20 @@ function draw(){
   arc(cx,cy,centerR,start,end,5,trackColor);
   if(fraction>0){
     const tip=start+fraction*sweep,waveLength=Math.min(params.waveLength,centerR*fraction*sweep);
-    const tail=waveLength/centerR,waveStart=tip-tail;
     arc(cx,cy,centerR,start,tip,5,filledColor);
     if(musicPulse>0&&musicSpectrum&&waveLength>0&&params.waveHeight>0){
-      // Ровный прогресс и отдельная плавная волна, выходящая из него наружу.
-      const segments=Math.max(2,Math.ceil(waveLength)),phase=elapsed*Math.PI*4;
-      let previous=null;
-      for(let i=0;i<=segments;i++){
-        const t=i/segments,a=waveStart+tail*t,envelope=Math.sin(Math.PI*t)**2;
-        const crest=(1+Math.sin(t*waveLength/32*Math.PI*2-phase))*.5;
-        const radius=centerR+envelope*musicPulse*params.waveHeight*(1/6+crest*5/6);
-        const point={x:cx+Math.cos(a)*radius,y:cy+Math.sin(a)*radius,bx:cx+Math.cos(a)*centerR,by:cy+Math.sin(a)*centerR};
-        if(previous){
-          for(const [x,y] of [[previous.bx,previous.by],[previous.x,previous.y],[point.x,point.y],[previous.bx,previous.by],[point.x,point.y],[point.bx,point.by]])vertex(x,y,0,0,filledColor,0);
-          line(previous.x,previous.y,point.x,point.y,1,filledColor);
+      // Три тонкие дуги расходятся в обе стороны, постепенно растворяясь.
+      const span=waveLength/centerR,segments=Math.max(12,Math.ceil(waveLength/2));
+      for(let wave=0;wave<3;wave++){
+        const age=(elapsed*.8+wave/3)%1,offset=3+age*params.waveHeight;
+        const opacity=musicPulse*(1-age)**1.4;
+        for(const direction of [-1,1]){
+          const radius=Math.max(1,centerR+direction*offset);
+          for(let i=0;i<segments;i++){
+            const t=(i+.5)/segments,a=tip-span+span*t;
+            arc(cx,cy,radius,a-span/(segments*2),a+span/(segments*2),1.25,rgba(params.progressColor,opacity*Math.sin(Math.PI*t)));
+          }
         }
-        previous=point;
       }
     }
   }
@@ -1312,7 +1348,7 @@ function draw(){
   positionButton(playButton,cx,cy,Math.max(44,centerR*.6),Math.max(44,centerR*.6));
   sideButtons.forEach((b,i)=>{
     const x=cx+(i-(sideCount-1)/2)*sideOffset*2,profile=sideProfiles[i];
-    plainText(sideLabel(i),x-(profile.left+profile.right)/2,sideY+(profile.ascent-profile.descent)/2,metadataSize,rgba(params.albumColor,i===activeSide?1:inactiveOpacity),Infinity,params.metadataFace);
+    plainText(sideLabel(i),x-(profile.left+profile.right)/2,sideY+(profile.ascent-profile.descent)/2,params.sideSize,rgba(params.albumColor,i===activeSide?1:inactiveOpacity),Infinity,params.metadataFace);
     positionButton(b,x,sideY,44,Math.max(44,profile.ascent+profile.descent+8));
   });
   gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
@@ -1324,7 +1360,7 @@ function draw(){
   // Контекст alpha:false: источник RGB, поэтому копия тоже RGB.
   gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGB,0,0,canvas.width,canvas.height,0);
   gl.activeTexture(gl.TEXTURE0);vertices=[];
-  plainText(params.album,cx+albumCaptionX,cy+albumCaptionOffset,activeSize,album,Infinity,params.titleFace,3);
+  plainText(params.album,cx+albumCaptionX,cy+albumCaptionOffset,params.albumSize,album,Infinity,params.albumFace,3);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,vertices.length/FLOATS);
 }
 function tick(now){
@@ -1343,13 +1379,14 @@ function tick(now){
     if(t>=1)playTween=null;
     dirty=true;
   }
-  if(turn){const t=Math.min(1,(now-turn.start)/turn.duration),ease=evaluateEase(params.turnEase,params.turnBez,t);rotation=turn.from+(turn.to-turn.from)*ease;if(t>=1){rotation=turn.to;displayIndex=selectedIndex;turn=null;}dirty=true;}
+  if(turn){const t=Math.min(1,(now-turn.start)/turn.duration),ease=evaluateEase(turn.ease??params.turnEase,turn.ease?[.42,0,.58,1]:params.turnBez,t);rotation=turn.from+(turn.to-turn.from)*ease;if(t>=1){rotation=turn.to;displayIndex=selectedIndex;turn=null;}dirty=true;}
   if(detailTween){if(now-detailTween.start>=detailTween.duration)detailTween=null;dirty=true;}
+  if(sideTween){if(now-sideTween.start>=sideTween.duration+200)sideTween=null;dirty=true;}
   const target=showTitles?1:0,change=reducedMotion.matches||params.revealMs===0?1:dt*1000/params.revealMs;
   if(revealPhase!==target){revealPhase=target>revealPhase?Math.min(target,revealPhase+change):Math.max(target,revealPhase-change);reveal=Math.max(0,Math.min(1,evaluateEase(params.revealEase,params.revealBez,revealPhase)));dirty=true;}
   if(playing&&!document.hidden){elapsed=Number.isFinite(audio.currentTime)?audio.currentTime:0;dirty=true;}
   if(dirty){dirty=false;try{draw();}catch(error){fail('Не удалось отрисовать WebGL-сцену: '+error.message);return;}}
-  if(turn||playTween||detailTween||revealPhase!==target||musicPulse>0||(playing&&!document.hidden))frame=requestAnimationFrame(tick);
+  if(turn||playTween||detailTween||sideTween||revealPhase!==target||musicPulse>0||(playing&&!document.hidden))frame=requestAnimationFrame(tick);
   else lastTime=0;
 }
 canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLost=true;if(frame)cancelAnimationFrame(frame);frame=0;failure.textContent='WebGL приостановлен браузером. Восстанавливаем сцену…';failure.hidden=false;});
@@ -1359,7 +1396,7 @@ resizeObserver.observe(scene);
 // Вертикальная прокрутка сужает родителя, даже если min-width сцены ещё старый.
 resizeObserver.observe(document.getElementById('player'));
 window.addEventListener('resize',invalidate);
-reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches){if(turn){rotation=turn.to;displayIndex=selectedIndex;turn=null;}playMorph=playMorphTarget=playing?1:0;playTween=null;detailTween=null;}invalidate();});
+reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches){if(turn){rotation=turn.to;displayIndex=selectedIndex;turn=null;}playMorph=playMorphTarget=playing?1:0;playTween=null;detailTween=null;sideTween=null;}invalidate();});
 try{initializeGL();invalidate();}catch(error){fail(error.message);}
 loadFonts().catch(()=>{});
 })();
@@ -1377,7 +1414,7 @@ loadFonts().catch(()=>{});
   // В панель входят только эти тринадцать величин. Скрытые параметры эффекта
   // остаются в каноническом хранилище PlayerStand и здесь не сбрасываются.
   const keys=[
-    'titleSize','titleFace','metadataSize','metadataFace','creditSize','creditFace','playCircleDiameter','playButtonSize','inactiveOpacityPercent','ringBoundaries','waveHeight','waveLength',
+    'titleSize','titleFace','metadataSize','metadataFace','creditSize','creditFace','albumSize','albumFace','sideSize','sideMs','sideEase','playCircleDiameter','playButtonSize','inactiveOpacityPercent','ringBoundaries','waveHeight','waveLength',
     'gapProgressTimer','gapTimerAlbum','gapAlbumCredits',
     'gapCreditsTitles','gapTitlesStamps','gapStampsNumbers'
   ];
@@ -1429,7 +1466,15 @@ loadFonts().catch(()=>{});
     ['g','Авторство и релиз'],
     ['creditSize','Кегль','кегль'],
     ['creditFace','Начертание','выбор',{iz:faces}],
+    ['g','Название альбома'],
+    ['albumSize','Кегль','кегль',{ot0:6,do:96,shag:1}],
+    ['albumFace','Начертание','выбор',{iz:faces}],
+    ['g','Стороны пластинки'],
+    ['sideSize','Кегль','кегль'],
     ['h','Плеер'],
+    ['g','Смена трека и стороны'],
+    ['sideMs','Длительность','время',{ot0:0,do:4000,shag:10}],
+    ['sideEase','Движение','выбор',{organ:'select',iz:[['равномерная','Равномерно'],['степенная','С замедлением'],['bezier','Безье · плавно']]}],
     ['g','Круг плей'],
     ['playCircleDiameter','Диаметр','размер',{ot0:44,do:2000,shag:1}],
     ['g','Знак плей / пауза'],
@@ -1458,15 +1503,20 @@ loadFonts().catch(()=>{});
   const DESC={
     titleSize:'Основной текст: номера треков, активное название, группа, альбом и текущий таймер. Кегль в пикселях; оси строк проходят по базовым линиям.',
     titleFace:'Начертание основного текста Helvetica Neue. Полосы пересчитываются по размерам букв.',
-    metadataSize:'Дополнительный текст: A/B, неактивные названия и неподвижные отметки времени на альбоме. Кегль в пикселях.',
+    metadataSize:'Дополнительный текст: неактивные названия и неподвижные отметки времени на альбоме. Кегль в пикселях.',
+    sideSize:'Отдельный размер букв A и B в пикселях.',
+    sideMs:'Длительность перехода между треками и сторонами в миллисекундах. Меньше — быстрее; 0 — мгновенно. При смене трека кольцо только поворачивается. При смене стороны номера уходят сразу, отметки времени — через 200 мс.',
+    sideEase:'Равномерно — постоянная скорость; с замедлением — быстрый старт и мягкая остановка; Безье — плавный старт и остановка.',
     creditSize:'Кегль строки авторов, даты и типа релиза в пикселях. Размер остальных надписей не меняется; кольцо пересчитывается по этой строке.',
     creditFace:'Отдельное начертание Helvetica Neue для авторства, даты и типа релиза.',
+    albumSize:'Отдельный кегль названия альбома в пикселях. Размер обложки — 70 × 70 px.',
+    albumFace:'Отдельное начертание Helvetica Neue для названия альбома поверх обложки.',
     metadataFace:'Начертание дополнительного текста Helvetica Neue.',
     playCircleDiameter:'Диаметр центрального круга плей в пикселях, задаваемый только этой ручкой. Полукруг прогресса и область перемотки изменяются вместе с ним. При переключении треков размер не меняется.',
     playButtonSize:'Размер знака плей / пауза в пикселях. Настраивается независимо от диаметра центрального круга.',
     inactiveOpacityPercent:'Общая непрозрачность неактивных названий, номеров, отметок времени, разделителей и стороны A/B. 0% — невидимые, 100% — полностью непрозрачные.',
     ringBoundaries:'Показать или скрыть тонкие границы всех полос без заливки. Положение текста сохраняется.',
-    waveHeight:'Максимальная высота волн от линии прогресса в пикселях. Фактическая высота реагирует на музыку. Ноль скрывает волны.',
+    waveHeight:'Расстояние, на которое расходятся тонкие дуги внутрь и наружу от прогресса, в пикселях. Яркость реагирует на музыку. Ноль скрывает дуги.',
     waveLength:'Длина участка с волнами вдоль заполненной дуги в пикселях. В начале трека ограничена длиной уже заполненного прогресса. Ноль скрывает волны.',
     gapProgressTimer:'Расстояние в пикселях между внешней границей шкалы прогресса и внутренней границей полосы текущего таймера.',
     gapTimerAlbum:'Расстояние в пикселях между полосой текущего таймера и полосой авторства с релизом, A/B, обложки и названия альбома.',
