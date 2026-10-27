@@ -1642,7 +1642,9 @@ loadFonts().catch(()=>{});
   api.subscribe(()=>{
     if(!syncing&&copyFromPlayer()){panel.obnovit();panel.save();}
   });
-  panel.pokazat(true);
+  // На опубликованном стенде панель открывается кнопкой или через ?panel.
+  const localPreview=['localhost','127.0.0.1',''].includes(location.hostname);
+  panel.pokazat(localPreview||new URLSearchParams(location.search).has('panel'));
 })();
 </script>
 </body>
