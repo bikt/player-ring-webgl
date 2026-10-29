@@ -90,8 +90,9 @@ A по центру слева, B справа.
 @font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Black Italic');font-weight:900;font-style:italic;font-display:block}
 *{box-sizing:border-box}body{margin:0;background:#181818;color:#ffffff;font-family:'Player Helvetica Neue','Helvetica Neue',Arial,sans-serif}
 button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #a4bbff;outline-offset:3px}
-#stand{display:flex;min-height:100svh;align-items:stretch}#player{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;padding-block:clamp(18px,8.4svh,64px) clamp(20px,4.2svh,32px)}
-#scene{position:relative;flex:1;min-height:360px;overflow:hidden;touch-action:pinch-zoom;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden}
+#stand{display:flex;height:100dvh;align-items:stretch}#player{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden}
+#scene{position:absolute;left:50%;top:50%;transform-origin:center;overflow:hidden;touch-action:pinch-zoom;user-select:none}
 #scene.over-progress{cursor:pointer}
 #scene.is-progress-dragging,#scene.is-progress-dragging .hit-zone{cursor:grabbing}
 #scene.is-ring-dragging,#scene.is-ring-dragging .hit-zone{cursor:grabbing}
@@ -619,8 +620,9 @@ let ringClickToSuppress = null;
 
 function pointOnRing(event) {
   const box = scene.getBoundingClientRect();
-  const x = event.clientX - box.left - viewport.cx;
-  const y = event.clientY - box.top - viewport.cy;
+  const scale=viewport.fitScale||1;
+  const x = (event.clientX - box.left)/scale - viewport.cx;
+  const y = (event.clientY - box.top)/scale - viewport.cy;
   return { x, y, radius:Math.hypot(x, y), angle:Math.atan2(y, x) };
 }
 
@@ -1146,7 +1148,7 @@ function packedArcContent(id,inner,profiles,canFlip=false){
 let packedGeometryCache=null;
 function measure(){
   const player=document.getElementById('player'),style=getComputedStyle(player);
-  const hostW=Math.max(1,player.getBoundingClientRect().width),hostH=Math.max(360,window.innerHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom));
+  const hostW=Math.max(1,player.getBoundingClientRect().width),hostH=Math.max(1,player.getBoundingClientRect().height);
   const hostRingH=Math.max(1,hostH-52);
   const edge=Math.max(30,Math.min(hostW,hostRingH)*.065);
   const available=Math.min(hostW*Math.min(params.centerX,1-params.centerX),hostRingH*Math.min(params.centerY,1-params.centerY))-edge;
@@ -1226,14 +1228,14 @@ function measure(){
   const coverR=bands.find(band=>band.id==='titles').radius,albumCaptionOffset=coverR+(albumProfile.ascent-albumProfile.descent)/2;
   const albumCaptionX=-(albumProfile.left+albumProfile.right)/2,albumWidth=albumProfile.width;
   const extent=bands[bands.length-1].outer+Math.max(edge,params.schemeStroke/2);
-  const cx=Math.max(hostW*params.centerX,extent),cy=Math.max(hostRingH*params.centerY,extent);
-  const w=Math.max(hostW,cx+extent),h=Math.max(hostH,cy+extent),sideY=cy;
-  const minW=(Math.floor(w*1000)/1000)+'px',minH=Math.ceil(h)+'px';
-  if(scene.style.minWidth!==minW)scene.style.minWidth=minW;
-  if(scene.style.minHeight!==minH)scene.style.minHeight=minH;
+  const w=Math.max(hostW,extent*2),h=Math.max(hostH,extent*2),cx=w/2,cy=h/2,sideY=cy;
+  // Масштабируется вся сцена вместе с буквами и зонами нажатия. Ручки не меняются.
+  const fitScale=Math.min(1,hostW/w,hostH/h);
+  scene.style.width=w+'px';scene.style.height=h+'px';
+  scene.style.transform=`translate(-50%,-50%) scale(${fitScale})`;
   const dpr=Math.min(2,window.devicePixelRatio||1),width=Math.round(w*dpr),height=Math.round(h*dpr);
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-  viewport={...layout,w,h,cx,cy,baseR,coverR,albumCaptionOffset,albumCaptionX,albumWidth,coverW,coverH,coverUV,sideY,gap:0,main,secondary,
+  viewport={...layout,w,h,cx,cy,fitScale,baseR,coverR,albumCaptionOffset,albumCaptionX,albumWidth,coverW,coverH,coverUV,sideY,gap:0,main,secondary,
     numberProfiles,sideProfiles,groupProfile,albumProfile,timerProfile,creditProfile};
   packedGeometryCache={key:JSON.stringify([params,hostW,hostH,window.devicePixelRatio,tracks,ALBUM_OFFSETS,coverImage.naturalWidth,coverImage.naturalHeight]),atlas:atlasIdentity,viewport};
 }
