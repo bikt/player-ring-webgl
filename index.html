@@ -5,20 +5,22 @@
 Диаметр центра задаётся только ручкой панели и никогда не увеличивается автоматически.
 Если диску тесно в окне, расширяется поле.
 Кегли задаются в CSS-пикселях и не уменьшаются при нехватке места.
-Две группы набора: основной кегль — группа, активный трек, все номера,
-альбом и таймер прогресса; дополнительный — авторство с релизом, стороны,
-неактивные треки и неподвижные отметки времени. Начертание общее внутри группы.
+Основной кегль — группа, активный трек, все номера и таймер прогресса.
+Дополнительный — неактивные треки и неподвижные отметки времени.
+У авторства свой кегль, у названия альбома и сторон общие кегль и начертание.
 Оси строк — настоящие базовые линии Helvetica Neue, а не середины ячеек.
 Межстрочный шаг считается от базовой линии до базовой линии; высоты над ней
 и под ней защищают буквы от пересечений. Если набор требует больше места,
 кольцо и поле растут.
-На одной стороне не более семи треков; кнопки A и B по сторонам обложки меняют сторону.
+На одной стороне не более семи треков; кнопки side a и side b внизу меняют сторону.
 Номера видимой стороны делят окружность поровну. Выбранный трек всегда сверху.
+При смене стороны номера плавно сменяются по кругу, метки времени следуют за ними.
+При скролле новое деление сразу меняет цель поворота; перебор букв коротко сопровождает выбор.
 Между соседними неактивными номерами стоят радиальные разделители:
 перпендикулярно кольцу, по направлению к центру; по бокам активного номера их нет.
-Наведение на любой номер раскрывает названия всех треков. Номера, названия
-и промежуток между ними образуют общую кольцевую область: внутри неё можно
-перевести курсор на название и кликнуть; уход внутрь или наружу скрывает названия.
+Наведение на кольцо с номерами и названиями раскрывает все треки текущей стороны.
+Ближе к центру виден трек сектора под курсором. Клик по сектору выбирает его. За внешним краем
+дополнительные названия скрываются.
 Клик по номеру или названию поворачивает кольцо кратчайшим путём к верхней позиции.
 Кольцо можно тянуть мышью и пальцем. Отпускание ставит ближайший трек наверх;
 короткое перетаскивание внутри прежнего сектора не перезапускает аудио.
@@ -27,10 +29,10 @@
 по счёту догоняют данные следующего трека. Время и число оборотов настраиваются.
 Центр переключает плей/паузу:
 тонкий плюс плавно превращается в две горизонтальные параллельные линии.
+При наведении знак немного увеличивается.
 Локальная типографическая проба: снаружи внутрь идут крупное название трека,
-крупная группа и мелкое авторство с релизом. Обложка внизу, название альбома поверх
-обложки по центру, с настоящим смешиванием Difference в WebGL.
-A по центру слева, B справа.
+крупная группа и мелкое авторство с релизом. Название альбома стоит под авторством.
+Переключатели сторон занимают нижнюю дугу кольца группы.
 Расстояние между каждой парой соседних полос задаётся отдельно в пикселях.
 Обложка — квадрат 70 × 70 CSS-пикселей, изображение кадрируется без растяжения.
 Гарнитура — Helvetica Neue. У каждой группы со своим кеглем своё начертание.
@@ -40,12 +42,15 @@ A по центру слева, B справа.
 идёт снизу своей внутренней полосы, по читаемой перевёрнутой дуге.
 Прогресс — гладкая полоса 5 px от 12 часов по часовой стрелке до 9:
 полупрозрачная шкала заполняется белым. Внутренняя дуга от 9 до 12 — громкость.
+При наведении на сектор громкости дуга слегка утолщается, процент появляется в центре.
+Перетаскивание внутри сектора работает по углу, как на дуге. Сектор прогресса
+перематывает трек, сектор громкости меняет уровень. Обе дуги реагируют на наведение.
 Колесо внутри круга
 перематывает аудио, снаружи — дискретно переключает треки. Клик или перетаскивание
 шкалы ставит время пропорционально углу: сверху начало, слева конец.
 При перетаскивании указатель может выходить за шкалу; трек и плей/пауза сохраняются.
 Звук берётся из локальных MP3. Время и прогресс следуют аудиофайлу;
-переворот стороны ставит звук на паузу и помнит последний трек этой стороны.
+смена стороны ставит звук на паузу и помнит последний трек этой стороны.
 Все видимые элементы диска рисует WebGL. HTML-кнопки поверх него — невидимые
 области нажатия и доступ к клавиатуре; панель — обычные доступные поля формы.
 Параметры живут в DEFAULTS и SCHEMA ниже. Панель — локальная библиотека Креатор.
@@ -93,10 +98,12 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 html,body{width:100%;height:100%;overflow:hidden}
 #stand{display:flex;height:100dvh;align-items:stretch}#player{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden}
 #scene{position:absolute;left:50%;top:50%;transform-origin:center;overflow:hidden;touch-action:pinch-zoom;user-select:none}
-#scene.over-progress{cursor:pointer}
+#scene.over-progress{cursor:grab}
+#scene.is-track-sector{cursor:pointer}
+#scene.is-volume-grabbable,#scene.is-volume-grabbable .volume-hit{cursor:grab}
+#scene.is-ring-grabbable,#scene.is-ring-grabbable .number-hit,#scene.is-ring-grabbable .title-hit{cursor:grab}
 #scene.is-progress-dragging,#scene.is-progress-dragging .hit-zone{cursor:grabbing}
 #scene.is-ring-dragging,#scene.is-ring-dragging .hit-zone{cursor:grabbing}
-.number-hit,.title-hit{cursor:grab}
 #disc{display:block;width:100%;height:100%;position:absolute;inset:0}
 #hit-layer{position:absolute;inset:0}.hit-zone{position:absolute;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:transparent;color:transparent;outline:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .hit-zone:focus-visible{outline:1px solid var(--player-focus,#fff);outline-offset:4px;border-radius:4px}.title-hit,.side-hit{border-radius:8px}.hit-zone[hidden]{display:none}
@@ -118,7 +125,7 @@ html,body{width:100%;height:100%;overflow:hidden}
     <audio id="audio" preload="metadata" hidden></audio>
     <p id="status" class="sr-only" aria-live="polite"></p>
     <span id="progress" class="sr-only" role="progressbar" aria-label="Прогресс трека" aria-valuemin="0" aria-valuenow="0"></span>
-    <p class="sr-only">Выбранный трек сверху. Tab — выбор кнопки, Enter — выбрать трек. Центральная кнопка — плей/пауза. A по центру слева и B по центру справа переключают сторону. Таймлайн идёт от 12 часов по часовой стрелке до 9. Клик и перетаскивание перематывают трек. Громкость — внутренняя дуга от 9 до 12 часов: от тишины к максимуму. На громкости стрелки меняют уровень на 5 процентов, Home выключает звук, End задаёт максимум. Колесо в верхней левой четверти круга меняет громкость: вверх громче, вниз тише. В остальных трёх четвертях перематывает трек, снаружи круга переключает треки. Shift с колесом прокручивает страницу. Escape скрывает названия и завершает перетаскивание. На сенсорном экране первое нажатие на трек раскрывает список, второе выбирает трек.</p>
+    <p class="sr-only">Выбранный трек сверху. Tab — выбор кнопки, Enter — выбрать трек. Центральная кнопка — плей/пауза. Кнопки side a и side b на нижней дуге переключают сторону. Таймлайн идёт от 12 часов по часовой стрелке до 9. Клик и перетаскивание перематывают трек. Громкость — внутренняя дуга от 9 до 12 часов: от тишины к максимуму. На громкости стрелки меняют уровень на 5 процентов, Home выключает звук, End задаёт максимум. Колесо в верхней левой четверти круга меняет громкость: вверх громче, вниз тише. В остальных трёх четвертях перематывает трек, снаружи круга переключает треки. Shift с колесом прокручивает страницу. Escape скрывает названия и завершает перетаскивание. На сенсорном экране первое нажатие на трек раскрывает список, второе выбирает трек.</p>
   </section>
 <style>
 /* Свободный текст не имеет типа в своде: это редактор содержания внутри
@@ -147,25 +154,27 @@ const FONT_FACES=Object.fromEntries([
   ['heavy-italic','Heavy Italic',800,'italic'],['black-italic','Black Italic',900,'italic']
 ].map(([key,label,weight,style])=>[key,{label,weight,style}]));
 const FONT_FAMILY='Player Helvetica Neue';
+const VOLUME_LABEL_SIZE=24,VOLUME_LABEL_FACE='medium';
+const SHOW_ALBUM_COVER=false;
 const TEXT_FACE_KEYS=['titleFace','metadataFace','creditFace','albumFace'];
 const RING_GAPS={timer:'gapProgressTimer',album:'gapTimerAlbum',group:'gapAlbumCredits',titles:'gapCreditsTitles',stamps:'gapTitlesStamps',numbers:'gapStampsNumbers'};
 const INACTIVE_TRACK_OPACITY=.25; // Эталон текущей панели: 25% непрозрачности.
 const DEFAULTS = Object.freeze({
   discScale:.88, ringScale:1, centerX:.50, centerY:.51, titleRadius:.80, titleSeparation:.5, bottomLabelRadius:.56, coverScale:2, metadataGap:.078, centerRadius:.26,
-  // Текущие 23 параметра панели — эталон стенда от 27.10.2026.
+  // Текущие параметры панели — эталон стенда.
   // Эти умолчания применяются и при первом открытии в другом браузере.
   titleSize:24, metadataSize:16, creditSize:24, titleFace:'medium', metadataFace:'light',creditFace:'medium',
-  albumSize:24,albumFace:'medium',sideSize:16,
-  sideMs:850,sideEase:'степенная',
+  albumSize:24,albumFace:'medium',
+  sideMs:300,sideEase:'степенная',
   turnMs:650, easePower:3, revealMs:180,
-  chaseCycles:1,chaseMs:650,chaseEase:'равномерная',chaseBez:[0,0,1,1],
-  playCircleDiameter:328,playButtonSize:16,
+  chaseCycles:1,chaseMs:650,wheelChaseMs:300,chaseEase:'равномерная',chaseBez:[0,0,1,1],
+  playCircleDiameter:328,playButtonSize:20,
   playIconScale:.45,playIconStroke:1,playIconMs:240,playIconEase:'bezier',playIconBez:[.4,0,.2,1],
   dragGain:1,dragThreshold:6,
   turnEase:'степенная', turnBez:[.22,.61,.36,1], revealEase:'равномерная', revealBez:[0,0,1,1],
   background:'#181818', textColor:'#ffffff', numberColor:'#ffffff', titleColor:'#ffffff', metadataColor:'#ffffff',
   albumColor:'#ffffff', controlColor:'#ffffff', progressColor:'#ffffff', progressTrackColor:'#666666', progressDivisions:10, inactiveOpacityPercent:INACTIVE_TRACK_OPACITY*100,
-  seekStepMs:1000,trackWheelMs:240,wheelThreshold:40,
+  seekStepMs:1000,trackWheelMs:100,wheelThreshold:40,
   schemeVisible:true,schemeFill:0,schemeStrokeOpacity:.35,schemeStroke:0,ringBoundaries:false,
   waveHeight:18,waveLength:100,
   gapProgressTimer:50,gapTimerAlbum:0,gapAlbumCredits:0,
@@ -204,8 +213,7 @@ const SCHEMA = [
     {key:'titleSize',label:'1 · Основной текст',type:'range',min:6,max:48,step:1,unit:'px'},
     {key:'metadataSize',label:'2 · Дополнительный текст',type:'range',min:6,max:48,step:1,unit:'px'},
     {key:'creditSize',label:'Авторство и релиз',type:'range',min:6,max:48,step:1,unit:'px'},
-    {key:'albumSize',label:'Название альбома',type:'range',min:6,max:96,step:1,unit:'px'},
-    {key:'sideSize',label:'Стороны пластинки',type:'range',min:6,max:48,step:1,unit:'px'},
+    {key:'albumSize',label:'Альбом и стороны',type:'range',min:6,max:96,step:1,unit:'px'},
     {key:'band',label:'Группа',type:'text'},{key:'album',label:'Альбом',type:'text'}
   ]},
   {title:'Движение',fields:[
@@ -228,6 +236,7 @@ const SCHEMA = [
     ,{key:'dragThreshold',label:'Порог перетаскивания',type:'range',min:2,max:24,step:1,unit:'px'}
     ,{key:'chaseCycles',label:'Обороты знаков',type:'range',min:0,max:5,step:1}
     ,{key:'chaseMs',label:'Время перебора',type:'range',min:0,max:3250,step:25,unit:'мс'}
+    ,{key:'wheelChaseMs',label:'Перебор при скролле',type:'range',min:0,max:650,step:25,unit:'мс'}
     ,{key:'chaseEase',type:'select',options:[{value:'степенная'},{value:'равномерная'},{value:'bezier'}]}
     ,{key:'chaseBez',type:'bezier'}
   ]},
@@ -277,7 +286,7 @@ const SIDE_CAPACITY=7; // Закон пользователя: максимум 
 const params={...DEFAULTS}; let tracks=INITIAL_TRACKS.map(t=>({...t}));
 const fields=new Map(SCHEMA.flatMap(g=>g.fields).map(f=>[f.key,f]));
 function fontSpec(size,faceName=params.titleFace){const face=FONT_FACES[faceName];return `${face.style} ${face.weight} ${size}px "${FONT_FAMILY}"`;}
-function usedFaces(){return [...new Set(TEXT_FACE_KEYS.map(key=>params[key]))];}
+function usedFaces(){return [...new Set([...TEXT_FACE_KEYS.map(key=>params[key]),VOLUME_LABEL_FACE])];}
 let fontLoadRevision=0,fontLoadPending=true,fontMetricsReady=false;
 function loadFonts(){
   const revision=++fontLoadRevision;fontLoadPending=true;fontMetricsReady=false;
@@ -316,6 +325,8 @@ try{
     // При первом появлении эффекта берём уже выбранное время поворота.
     // После настройки перебор хранит собственную длительность независимо.
     if(!Object.hasOwn(saved.params||{},'chaseMs'))params.chaseMs=params.turnMs;
+    // Старый интервал по умолчанию мог сохраниться вместе с другими ручками.
+    if(saved.params?.trackWheelMs===240&&!Object.hasOwn(saved.params,'wheelChaseMs'))params.trackWheelMs=DEFAULTS.trackWheelMs;
     if(saved.version>=3&&saved.albumId===ALBUM_ID){
       if(Array.isArray(saved.tracks)&&saved.tracks.length===INITIAL_TRACKS.length)tracks=saved.tracks.map((t,i)=>cleanTrack(t,INITIAL_TRACKS[i]));
     }else{
@@ -430,24 +441,49 @@ function updateMusicPulse(dt){
 const durationFor=index=>audioDurations.get(index)??tracks[index].duration;
 const subscribers=new Set(),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let activeSide=0,selectedIndex=0,displayIndex=0,playing=false,elapsed=0,rotation=0;
+const SIDE_STAMP_DELAY=200;
+const TRACK_FLIP_LINE=.05;
 let sideTween=null;
-function sideLayers(now=performance.now(),kind='stamps'){
-  const current={indices:sideIndices(),selected:selectedIndex,rotation,opacity:1,incoming:true};
+const smoothStep=t=>t*t*(3-2*t);
+function sideFacingOpacity(sine,blend){
+  // Меняем направление чтения, когда надпись на краю круга погасла.
+  const distance=Math.abs(sine-TRACK_FLIP_LINE);
+  const visible=smoothStep(Math.min(1,distance/.25));
+  return 1-blend*(1-visible);
+}
+function sideLayers(now,kind){
+  const current={indices:sideIndices(),selected:selectedIndex,rotation,opacity:1,incoming:true,facingBlend:0};
   if(!sideTween)return [current];
-  const delay=kind==='stamps'?200:0;
-  const t=Math.min(1,Math.max(0,(now-sideTween.start-delay)/sideTween.duration));
-  const ease=evaluateEase(sideTween.ease,[.42,0,.58,1],t),travel=sideTween.direction*Math.PI*2/3;
-  return [...(kind==='numbers'?sideTween.outgoingNumbers:sideTween.outgoing).map(layer=>({...layer,incoming:false,
-    rotation:layer.rotation+travel*ease,opacity:layer.opacity*(1-ease)})),
-    {...current,rotation:rotation-travel*(1-ease),opacity:ease}];
+  const {start,duration,direction,ease,outgoing}=sideTween;
+  const delay=kind==='stamps'?SIDE_STAMP_DELAY:0;
+  const t=Math.max(0,Math.min(1,(now-start-delay)/duration));
+  // У степенного перехода мягкий разгон и торможение; остальные режимы выбираются в панели.
+  const phase=ease==='степенная'?smoothStep(t):evaluateEase(ease,[.42,0,.58,1],t);
+  const travel=direction*Math.PI*2/3;
+  const outgoingShift=travel*phase,incomingShift=travel*(1-phase);
+  const departure=smoothStep(Math.min(1,Math.abs(outgoingShift)/.25));
+  const arrival=smoothStep(Math.min(1,Math.abs(incomingShift)/.25));
+  return [...outgoing[kind].map(layer=>({...layer,incoming:false,
+    rotation:layer.rotation+outgoingShift,opacity:layer.opacity*(1-phase),
+    facingBlend:Math.max(layer.facingBlend,departure)})),
+    {...current,rotation:rotation-incomingShift,opacity:phase,facingBlend:arrival}];
 }
 const sideMemory=new Map();
 const sideCount=Math.ceil(tracks.length/SIDE_CAPACITY);
 const sideLabel=side=>String.fromCharCode(65+side);
+const sideCaptions=Array.from({length:sideCount},(_,i)=>`side ${sideLabel(i).toLowerCase()}`);
+const sideHoverPhases=sideCaptions.map(()=>0);
+let hoveredSide=null;
 const sideStart=()=>activeSide*SIDE_CAPACITY;
 const sideIndices=()=>Array.from({length:Math.min(SIDE_CAPACITY,tracks.length-sideStart())},(_,i)=>sideStart()+i);
-let turn=null,showTitles=false,reveal=0,revealPhase=0,lastTime=0,frame=0,contextLost=false;
+let turn=null,showTitles=false,sectorHoverAngle=null,lastTime=0,frame=0,contextLost=false;
+const titleRevealPhases=tracks.map(()=>0);
+const ringGripPhases=tracks.map(()=>0);
+const trackHoverPhases=tracks.map(()=>0);
+let ringHoverAngle=null,trackHoverAngle=null;
 let playMorph=0,playMorphTarget=0,playTween=null;
+let playHover=0,playHoverTarget=0;
+let hoveredControl=null,volumeLabelPhase=0,timelineHoverPhase=0;
 let detailTween=null;
 let viewport={w:1,h:1,cx:0,cy:0,r:1},hitSpecs=[],dirty=true;
 const numberButtons=[],titleButtons=[],sideButtons=[];
@@ -460,13 +496,21 @@ function invalidate(){dirty=true;if(!frame&&!contextLost)frame=requestAnimationF
 function setParam(key,value){const v=validateParam(key,value);if(v===undefined)return;params[key]=v;if(key==='textColor')for(const layer of ['numberColor','titleColor','metadataColor','albumColor','controlColor'])params[layer]=v;if(TEXT_FACE_KEYS.includes(key)||['band','album'].includes(key)){rebuildAtlas=true;if(TEXT_FACE_KEYS.includes(key))loadFonts().catch(()=>{});}save();notify();invalidate();}
 function resetParams(){legacyTypography=null;Object.assign(params,DEFAULTS);rebuildAtlas=true;loadFonts().catch(()=>{});save();notify();invalidate();}
 function setTrack(index,patch){if(!Number.isInteger(index)||!tracks[index])return;tracks[index]=cleanTrack(patch,tracks[index]);elapsed=Math.min(elapsed,durationFor(selectedIndex));rebuildAtlas=true;save();updateLabels();updateStatus();notify();invalidate();}
-function revealTitles(){if(!showTitles){showTitles=true;invalidate();}}
-function hideTitles(){if(showTitles){showTitles=false;invalidate();}}
+function setTitleReveal(all,angle=null){
+  if(showTitles===all&&sectorHoverAngle===angle)return;
+  showTitles=all;
+  sectorHoverAngle=angle;
+  scene.classList.toggle('is-track-sector',angle!==null);
+  invalidate();
+}
+function revealTitles(){setTitleReveal(true);}
+function hideTitles(){setTitleReveal(false);}
 function setSide(side,{animateDetails=true}={}){
   if(!Number.isInteger(side)||side<0||side>=sideCount||side===activeSide)return;
-  const outgoing=sideLayers().map(layer=>({...layer,indices:layer.indices.slice()}));
-  const outgoingNumbers=sideLayers(performance.now(),'numbers').map(layer=>({...layer,indices:layer.indices.slice()}));
-  const direction=side>activeSide?1:-1;
+  const start=performance.now(),direction=side>activeSide?1:-1;
+  const nextTween=reducedMotion.matches||params.sideMs===0?null:{start,direction,duration:params.sideMs,ease:params.sideEase,
+    outgoing:{numbers:sideLayers(start,'numbers').filter(layer=>layer.opacity>.001),
+      stamps:sideLayers(start,'stamps').filter(layer=>layer.opacity>.001)}};
   const before=animateDetails?displayedDetailRows():null;
   const beforeTitle=animateDetails?displayedActiveTitle():null;
   sideMemory.set(activeSide,{selectedIndex,elapsed:loadedIndex===selectedIndex?audio.currentTime:elapsed});
@@ -475,8 +519,10 @@ function setSide(side,{animateDetails=true}={}){
   selectedIndex=remembered?.selectedIndex??sideStart();displayIndex=selectedIndex;
   elapsed=remembered?.elapsed??0;playing=false;turn=null;
   rotation=-(selectedIndex-sideStart())*Math.PI*2/sideIndices().length;
-  sideTween=reducedMotion.matches||params.sideMs===0?null:{outgoing,outgoingNumbers,direction,start:performance.now(),duration:params.sideMs,ease:params.sideEase};
-  showTitles=false;reveal=revealPhase=0;
+  sideTween=nextTween;
+  hideTitles();titleRevealPhases.fill(0);
+  ringGripPhases.fill(0);
+  trackHoverPhases.fill(0);
   loadAudio(selectedIndex,elapsed);
   if(animateDetails)beginDetailTransition(before,beforeTitle);
   updateLabels();updateStatus();notify();invalidate();
@@ -488,33 +534,38 @@ function shortestRingDelta(angle) {
 
 // Сдвигает только кольцо: звук и elapsed не затрагиваются. Нужен отдельно,
 // чтобы отпускание на прежнем треке тоже доводило номер точно наверх.
-function animateToSelected() {
+function animateToSelected({fromWheel=false}={}) {
   const target = -(selectedIndex - sideStart()) * Math.PI * 2 / sideIndices().length;
-  const delta = shortestRingDelta(target - rotation);
-  const duration = reducedMotion.matches ? 0 : params.sideMs;
-  if (duration === 0 || Math.abs(delta) < 1e-7) {
-    rotation += delta;
+  // Следующий шаг колеса отсчитывается от цели, даже если кольцо ещё в пути.
+  const anchor = fromWheel && turn?.fromWheel ? turn.to : rotation;
+  const to = anchor + shortestRingDelta(target - anchor);
+  const duration = reducedMotion.matches ? 0 : fromWheel ? Math.min(params.sideMs,400) : params.sideMs;
+  if (duration === 0 || Math.abs(to - rotation) < 1e-7) {
+    rotation = to;
     displayIndex = selectedIndex;
     turn = null;
   } else {
-    turn = { from:rotation, to:rotation + delta, start:performance.now(), duration,ease:params.sideEase };
+    turn = {
+      from:rotation, to, start:performance.now(), duration,
+      ease:fromWheel?'bezier':params.sideEase, fromWheel
+    };
   }
   invalidate();
 }
 
 // ЗАМЕНА существующего selectTrack(), а не второе определение после него.
-function selectTrack(index) {
+function selectTrack(index,{fromWheel=false}={}) {
   if (!Number.isInteger(index) || !tracks[index]) return;
   const previousIndex=selectedIndex,before=displayedDetailRows(),beforeTitle=displayedActiveTitle();
-  const continuePlaying = playing;
+  const continuePlaying = !audio.paused && !audio.ended;
   const nextSide = Math.floor(index / SIDE_CAPACITY);
-  if(nextSide===activeSide&&index!==selectedIndex)sideTween=null;
-  if (nextSide !== activeSide) setSide(nextSide,{animateDetails:false});
+  const changesSide = nextSide !== activeSide;
+  if (changesSide) setSide(nextSide,{animateDetails:false});
   if (index === selectedIndex) {
     // Текущий трек не загружаем заново: положение аудио и проигрывание
     // сохраняются при коротком повороте, закончившемся в прежнем секторе.
-    animateToSelected();
-    if(previousIndex!==selectedIndex)beginDetailTransition(before,beforeTitle);
+    animateToSelected({fromWheel});
+    if(previousIndex!==selectedIndex)beginDetailTransition(before,beforeTitle,fromWheel);
     // setSide() уже выбрал первый/запомненный трек, но остановил аудио.
     // Вызов через selectTrack (колесо) должен продолжить проигрывание.
     if (continuePlaying && !playing) playCurrent();
@@ -523,9 +574,9 @@ function selectTrack(index) {
   selectedIndex = index;
   elapsed = 0;
   loadAudio(index);
-  beginDetailTransition(before,beforeTitle);
+  beginDetailTransition(before,beforeTitle,fromWheel);
   if (continuePlaying) playCurrent();
-  animateToSelected();
+  animateToSelected({fromWheel});
   updateStatus();
   updateLabels();
   notify();
@@ -565,7 +616,6 @@ for(let i=0;i<tracks.length;i++){
   for(const kind of ['number','title']){
     const b=button('',kind==='title'?'title-hit':'number-hit');b.dataset.track=String(i);b.dataset.kind=kind;
     let revealOnly=false;
-    b.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')revealTitles();});
     b.addEventListener('pointerdown',e=>{revealOnly=e.pointerType==='touch'&&!showTitles;if(e.pointerType==='touch')revealTitles();});
     b.addEventListener('focus',revealTitles);
     b.addEventListener('click',()=>{if(revealOnly){revealOnly=false;return;}selectTrack(i);});
@@ -574,10 +624,21 @@ for(let i=0;i<tracks.length;i++){
 }
 const playButton=button('Плей','play-hit');
 playButton.addEventListener('click',togglePlay);
+function setPlayHover(target){
+  if(playHoverTarget===target)return;
+  playHoverTarget=target;
+  invalidate();
+}
+playButton.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')setPlayHover(1);});
+playButton.addEventListener('pointerleave',()=>setPlayHover(0));
+playButton.addEventListener('pointercancel',()=>setPlayHover(0));
+window.addEventListener('blur',()=>setPlayHover(0));
 const volumeButton=button('Громкость','volume-hit');
 volumeButton.setAttribute('role','slider');
 volumeButton.setAttribute('aria-valuemin','0');
 volumeButton.setAttribute('aria-valuemax','100');
+volumeButton.addEventListener('focus',invalidate);
+volumeButton.addEventListener('blur',invalidate);
 volumeButton.addEventListener('keydown',event=>{
   const steps={ArrowLeft:-.05,ArrowDown:-.05,ArrowRight:.05,ArrowUp:.05};
   if(event.key==='Home'||event.key==='End'||event.key in steps){
@@ -586,10 +647,19 @@ volumeButton.addEventListener('keydown',event=>{
   }
 });
 audio.addEventListener('volumechange',invalidate);
+function setSideHover(side){
+  if(hoveredSide===side)return;
+  hoveredSide=side;
+  invalidate();
+}
 for(let i=0;i<sideCount;i++){
-  const b=button(`Сторона ${sideLabel(i)}`,'side-hit');
+  const b=button(sideCaptions[i],'side-hit');
+  b.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')setSideHover(i);});
+  b.addEventListener('pointerleave',()=>setSideHover(null));
+  b.addEventListener('pointercancel',()=>setSideHover(null));
   b.addEventListener('click',()=>setSide(i));sideButtons.push(b);
 }
+window.addEventListener('blur',()=>setSideHover(null));
 function updateLabels(){
   const visible=new Set(sideIndices());
   for(let i=0;i<tracks.length;i++){
@@ -609,14 +679,21 @@ audio.addEventListener('timeupdate',()=>{if(loadedIndex===selectedIndex){elapsed
 for(const event of ['play','pause','ended'])audio.addEventListener(event,syncMediaState);
 audio.addEventListener('error',reportAudioError);
 loadAudio(selectedIndex);
-scene.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||progressDrag||ringDrag?.started)return;const point=pointOnRing(e);scene.classList.toggle('over-progress',progressFractionAt(point.x,point.y,viewport.centerR)!==null||volumeFractionAt(point.x,point.y,viewport.centerR)!==null);if(!isTrackRevealArea(point,e.target))hideTitles();});
-scene.addEventListener('pointerleave',event=>{scene.classList.remove('over-progress');if(event.pointerType==='touch'||progressDrag||ringDrag?.started)return;hideTitles();});
+const playerSurface=document.getElementById('player');
+playerSurface.addEventListener('pointerenter',updatePlayerHover);
+playerSurface.addEventListener('pointermove',updatePlayerHover);
+playerSurface.addEventListener('pointerleave',event=>{
+  setControlHover(null);
+  setRingHover(null);
+  if(event.pointerType!=='touch'&&!progressDrag&&!ringDrag?.started)hideTitles();
+});
 hits.addEventListener('focusout',e=>{if(!hits.contains(e.relatedTarget))hideTitles();});
 hits.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTitles();e.preventDefault();}});
-let trackWheelAt=-Infinity,wheelStamp=0,wheelAccum=0;
+let trackWheelAt=-Infinity,trackWheelDirection=0,wheelStamp=0,wheelAccum=0;
 let ringDrag = null;
 let progressDrag = null;
 let ringClickToSuppress = null;
+let sectorPress=null;
 
 function pointOnRing(event) {
   const box = scene.getBoundingClientRect();
@@ -630,31 +707,83 @@ function isTrackRevealArea(point,target){
   // Доступные области кнопок чуть шире самих букв; они тоже удерживают список.
   const trackButton=target instanceof Element?target.closest('.number-hit,.title-hit'):null;
   if(trackButton&&!trackButton.hidden)return true;
+  return isOnTrackRing(point);
+}
+
+function isOnTrackRing(point){
   const inner=viewport.bands?.find(band=>band.id==='titles')?.inner;
   const outer=viewport.bands?.find(band=>band.id==='numbers')?.outer;
   // Полосы и все зазоры между ними — непрерывный мост от номера к названию.
-  return Number.isFinite(inner)&&Number.isFinite(outer)&&point.radius>=inner&&point.radius<=outer;
+  return point.radius>=inner&&point.radius<=outer;
 }
 
-function canStartRingDrag(event, point) {
-  if (event.button !== 0 || event.isPrimary === false || ringDrag || progressDrag) return false;
+function trackAreaAt(point,target){
+  const outer=viewport.bands?.find(band=>band.id==='numbers')?.outer;
+  if(!(point.radius<=outer)||target.closest?.('.play-hit,.side-hit'))return null;
+  return isTrackRevealArea(point,target)?'ring':'sector';
+}
+
+function setRingHover(angle,trackAngle=angle){
+  scene.classList.toggle('is-ring-grabbable',angle!==null);
+  if(ringHoverAngle===angle&&trackHoverAngle===trackAngle)return;
+  ringHoverAngle=angle;
+  trackHoverAngle=trackAngle;
+  invalidate();
+}
+
+function updatePlayerHover(event,target=event.target){
+  if(event.pointerType==='touch'||progressDrag||ringDrag?.started)return;
+  if(target.closest?.('.side-hit')){
+    setControlHover(null);
+    setRingHover(null);
+    hideTitles();
+    return;
+  }
+  const point=pointOnRing(event);
+  const overPlay=target.closest?.('.play-hit');
+  const control=overPlay?null:controlTargetAt(point,viewport.centerR);
+  setControlHover(control?.kind??null);
+  const area=control?null:trackAreaAt(point,target);
+  setRingHover(!control&&isRingGripArea(point,target)?point.angle:null,area?point.angle:null);
+  setTitleReveal(area==='ring',area==='sector'?point.angle:null);
+}
+
+function trackAtAngle(angle,indices){
+  if(angle===null||!indices.length)return null;
+  // Середина каждого сектора совпадает с положением номера трека.
+  const slot=Math.floor((angle-rotation+Math.PI/2)*indices.length/TAU+.5);
+  return indices[((slot%indices.length)+indices.length)%indices.length];
+}
+
+function restoreHoverAfterDrag(event,cancelled){
+  if(event?.pointerType==='touch')return;
+  const target=event&&!cancelled&&document.elementFromPoint(event.clientX,event.clientY);
+  if(target&&playerSurface.contains(target))updatePlayerHover(event,target);
+  else {setControlHover(null);setRingHover(null);hideTitles();}
+}
+
+function isRingGripArea(point,target) {
   if (!viewport.titleR || !viewport.r) return false;
-  if (event.target instanceof Element && event.target.closest(
+  if (target instanceof Element && target.closest(
     '.play-hit,.volume-hit,.side-hit,input,select,textarea,a,[contenteditable="true"]'
   )) return false;
   // Область перетаскивания следует фактическим границам полос с треками.
-  const inner = viewport.bands.find(band=>band.id==='titles').inner;
-  const outer = viewport.bands.find(band=>band.id==='numbers').outer;
-  return point.radius >= inner && point.radius <= outer;
+  return isOnTrackRing(point);
 }
 
 scene.addEventListener('pointerdown', event => {
   // Следующее отдельное нажатие уже не является click предыдущего drag.
   ringClickToSuppress = null;
+  sectorPress=null;
   const point = pointOnRing(event);
   // Видимая шкала приоритетнее прозрачных расширенных зон кнопок.
   if (beginProgressDrag(event, point)) return;
-  if (!canStartRingDrag(event, point)) return;
+  if (event.button!==0||event.isPrimary===false||ringDrag||progressDrag)return;
+  if(trackAreaAt(point,event.target)==='sector'){
+    sectorPress={pointerId:event.pointerId,x:event.clientX,y:event.clientY,side:activeSide};
+    return;
+  }
+  if(!isRingGripArea(point,event.target))return;
   ringDrag = {
     pointerId:event.pointerId,
     startX:event.clientX,
@@ -662,6 +791,7 @@ scene.addEventListener('pointerdown', event => {
     lastAngle:point.angle,
     angularDelta:0,
     originRotation:rotation,
+    gripTrack:trackAtAngle(point.angle,sideIndices()),
     side:activeSide,
     selected:selectedIndex,
     started:false
@@ -669,6 +799,9 @@ scene.addEventListener('pointerdown', event => {
 }, { capture:true });
 
 document.addEventListener('pointermove', event => {
+  if(sectorPress&&sectorPress.pointerId===event.pointerId&&Math.hypot(event.clientX-sectorPress.x,event.clientY-sectorPress.y)>=params.dragThreshold){
+    sectorPress=null;
+  }
   if (progressDrag) { moveProgressDrag(event); return; }
   const drag = ringDrag;
   if (!drag || event.pointerId !== drag.pointerId) return;
@@ -713,6 +846,7 @@ function finishRingDrag(event, cancelled = false) {
     ringClickToSuppress = { pointerId:drag.pointerId, until:performance.now() + 500 };
     wheelAccum = 0;
     trackWheelAt = performance.now();
+    trackWheelDirection = 0;
     if (cancelled || activeSide !== drag.side || selectedIndex !== drag.selected) {
       animateToSelected();
     } else {
@@ -724,11 +858,15 @@ function finishRingDrag(event, cancelled = false) {
   try {
     if (scene.hasPointerCapture(drag.pointerId)) scene.releasePointerCapture(drag.pointerId);
   } catch {}
-  if(drag.started&&event&&event.pointerType!=='touch'&&!isTrackRevealArea(pointOnRing(event),event.target))hideTitles();
+  if(drag.started)restoreHoverAfterDrag(event,cancelled);
 }
 
 document.addEventListener('pointerup', event => { finishProgressDrag(event); finishRingDrag(event); }, { capture:true });
-document.addEventListener('pointercancel', event => { finishProgressDrag(event, true); finishRingDrag(event, true); }, { capture:true });
+document.addEventListener('pointercancel', event => {
+  if(sectorPress?.pointerId===event.pointerId)sectorPress=null;
+  finishProgressDrag(event,true);
+  finishRingDrag(event,true);
+}, { capture:true });
 scene.addEventListener('lostpointercapture', event => {
   // Touch-элемент мог иметь implicit capture до начала drag; его потеря
   // всплывает сюда, но не является отменой захвата самой scene.
@@ -749,7 +887,7 @@ document.addEventListener('keydown', event => {
   finishProgressDrag(null, true);
   finishRingDrag(null, true);
 }, { capture:true });
-window.addEventListener('blur', () => { finishProgressDrag(null, true); finishRingDrag(null, true); });
+window.addEventListener('blur', () => { sectorPress=null; finishProgressDrag(null, true); finishRingDrag(null, true); setControlHover(null); setRingHover(null); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { finishProgressDrag(null, true); finishRingDrag(null, true); }
 });
@@ -777,6 +915,27 @@ function controlFractionAt(x,y,radius,kind,captured=false){
 }
 function progressFractionAt(x,y,radius,captured=false){return controlFractionAt(x,y,radius,'timeline',captured);}
 function volumeFractionAt(x,y,radius,captured=false){return controlFractionAt(x,y,radius,'volume',captured);}
+function currentVolume(){return audio.muted?0:audio.volume;}
+function isInVolumeSector(point,centerRadius){
+  return point.x<0&&point.y<0&&point.radius<=centerRadius;
+}
+function controlTargetAt(point,centerRadius){
+  const progress=progressFractionAt(point.x,point.y,centerRadius);
+  if(progress!==null)return {kind:'timeline',fraction:progress};
+  const volume=volumeFractionAt(point.x,point.y,centerRadius);
+  if(volume!==null)return {kind:'volume',fraction:volume};
+  if(point.radius>centerRadius)return null;
+  const kind=isInVolumeSector(point,centerRadius)?'volume':'timeline';
+  const fraction=controlFractionAt(point.x,point.y,centerRadius,kind,true);
+  return fraction===null?null:{kind,fraction};
+}
+function setControlHover(kind){
+  if(hoveredControl===kind)return;
+  hoveredControl=kind;
+  scene.classList.toggle('is-volume-grabbable',kind==='volume');
+  scene.classList.toggle('over-progress',kind==='timeline');
+  invalidate();
+}
 function setVolume(fraction){audio.volume=Math.max(0,Math.min(1,fraction));audio.muted=false;invalidate();}
 function seekProgress(fraction){
   if(loadedIndex!==selectedIndex)return;
@@ -787,11 +946,13 @@ function seekProgress(fraction){
 }
 function beginProgressDrag(event,point){
   if(event.button!==0||event.isPrimary===false||ringDrag||progressDrag)return false;
-  if(event.target.closest?.('input,select,textarea,a,[contenteditable="true"]'))return false;
-  let kind='timeline',fraction=progressFractionAt(point.x,point.y,viewport.centerR);
-  if(fraction===null){kind='volume';fraction=volumeFractionAt(point.x,point.y,viewport.centerR);}
-  if(fraction===null)return false;
+  if(event.target.closest?.('.play-hit,.side-hit,input,select,textarea,a,[contenteditable="true"]'))return false;
+  const control=controlTargetAt(point,viewport.centerR);
+  if(!control)return false;
+  const {kind,fraction}=control;
   progressDrag={pointerId:event.pointerId,selected:selectedIndex,side:activeSide,kind};
+  setControlHover(null);
+  setRingHover(null);
   if(event.cancelable)event.preventDefault();
   event.stopImmediatePropagation();
   try{scene.setPointerCapture(event.pointerId);}catch{}
@@ -815,19 +976,31 @@ function finishProgressDrag(event,cancelled=false){
   // moveProgressDrag мог завершить жест после внешней смены трека/стороны.
   if(progressDrag!==drag)return;
   progressDrag=null;
+  invalidate();
   scene.classList.remove('is-progress-dragging');
   if(event?.cancelable)event.preventDefault();
   ringClickToSuppress={pointerId:drag.pointerId,until:performance.now()+500};
   wheelAccum=0;
   try{if(scene.hasPointerCapture(drag.pointerId))scene.releasePointerCapture(drag.pointerId);}catch{}
+  restoreHoverAfterDrag(event,cancelled);
 }
 scene.addEventListener('click',event=>{
   if(event.button!==0||event.detail===0)return;
-  if(event.target.closest?.('input,select,textarea,a,[contenteditable="true"]'))return;
-  const point=pointOnRing(event),volume=volumeFractionAt(point.x,point.y,viewport.centerR),fraction=progressFractionAt(point.x,point.y,viewport.centerR);
-  if(volume!==null){event.preventDefault();event.stopImmediatePropagation();setVolume(volume);return;}
-  if(fraction===null)return;
-  event.preventDefault();event.stopImmediatePropagation();seekProgress(fraction);
+  if(event.target.closest?.('.play-hit,.side-hit,input,select,textarea,a,[contenteditable="true"]'))return;
+  const point=pointOnRing(event),control=controlTargetAt(point,viewport.centerR);
+  if(control){
+    event.preventDefault();event.stopImmediatePropagation();
+    if(control.kind==='volume')setVolume(control.fraction);else seekProgress(control.fraction);
+    return;
+  }
+  const press=sectorPress;
+  sectorPress=null;
+  if(!press||press.side!==activeSide||trackAreaAt(point,event.target)!=='sector')return;
+  if(event.pointerId!==undefined&&event.pointerId!==press.pointerId)return;
+  const index=trackAtAngle(point.angle,sideIndices());
+  if(index===null)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  selectTrack(index);
 },{capture:true});
 document.getElementById('player').addEventListener('wheel',event=>{
   // Shift оставляет прокрутку страницы; Ctrl — штатное масштабирование браузера.
@@ -839,16 +1012,19 @@ document.getElementById('player').addEventListener('wheel',event=>{
   event.preventDefault();
   if(inside){
     wheelAccum=0;
-    if(point.x<0&&point.y<0)setVolume((audio.muted?0:audio.volume)-delta/2000);
+    if(isInVolumeSector(point,viewport.centerR))setVolume(currentVolume()-delta/2000);
     else seekAudio(delta/100*params.seekStepMs/1000);
     return;
   }
   const now=performance.now();
-  if(now-wheelStamp>180)wheelAccum=0;
+  // Отсекаем мелкие импульсы колеса независимо от фазы поворота и букв.
+  if(now-wheelStamp>180||wheelAccum*delta<0)wheelAccum=0;
   wheelStamp=now;wheelAccum+=delta;
-  if(Math.abs(wheelAccum)<params.wheelThreshold||now-trackWheelAt<params.trackWheelMs)return;
-  const direction=Math.sign(wheelAccum);wheelAccum=0;trackWheelAt=now;
-  selectTrack((selectedIndex+direction+tracks.length)%tracks.length);
+  const direction=Math.sign(wheelAccum);
+  const repeating=trackWheelDirection===0||trackWheelDirection===direction;
+  if(Math.abs(wheelAccum)<params.wheelThreshold||(repeating&&now-trackWheelAt<params.trackWheelMs))return;
+  wheelAccum=0;trackWheelAt=now;trackWheelDirection=direction;
+  selectTrack((selectedIndex+direction+tracks.length)%tracks.length,{fromWheel:true});
 },{passive:false});
 document.addEventListener('visibilitychange',()=>{lastTime=0;invalidate();});
 function evaluateEase(name,bez,t){
@@ -867,7 +1043,7 @@ updateLabels();updateStatus();
 let gl=null,program=null,buffer=null,texture=null,coverTexture=null,backdropTexture=null,locations=null,atlas=null,rebuildAtlas=true,coverReady=false;
 const coverImage=new Image();
 coverImage.addEventListener('load',()=>{if(gl&&!contextLost)uploadCover();invalidate();});
-coverImage.src='./cover-v2.png';
+if(SHOW_ALBUM_COVER)coverImage.src='./cover-v2.png';
 let vertices=[];const FLOATS=9,TAU=Math.PI*2;
 function fail(message){failure.textContent=message;failure.hidden=false;hits.hidden=true;audio.pause();playing=false;updateStatus();}
 function initializeGL(){
@@ -930,6 +1106,12 @@ function makeAtlas(){
   atlas=glyphs;rebuildAtlas=false;
 }
 function rgba(hex,a=1){return [parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255,a];}
+function hoverTextColor(hex,opacity,hover){
+  return rgba(hex,opacity).map(channel=>channel+(1-channel)*hover);
+}
+function trackTextColor(hex,opacity,index){
+  return hoverTextColor(hex,opacity,trackHoverPhases[index]);
+}
 function vertex(x,y,u,v,color,textured){vertices.push(x,y,u,v,...color,textured);}
 function quad(x,y,w,h,angle,color,glyph,mode=glyph?1:0){
   const cos=Math.cos(angle),sin=Math.sin(angle),positions=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]];
@@ -1021,11 +1203,13 @@ function detailRowWidth(index,size,face){
 function activeTitleWidth(size,face){
   return detailTween?characterChaseWidth(detailTween.title,detailPhase(),size,face):textWidth(tracks[selectedIndex].title,size,face);
 }
-function beginDetailTransition(before,beforeTitle){
-  const after=detailRows(),duration=reducedMotion.matches?0:params.chaseMs;
+function beginDetailTransition(before,beforeTitle,fromWheel=false){
+  const after=detailRows();
+  const duration=reducedMotion.matches?0:fromWheel?params.wheelChaseMs:params.chaseMs;
+  const cycles=fromWheel?0:params.chaseCycles;
   const previous=detailTween,phase=detailPhase();
   const retarget=(from,to,oldPlan,face)=>{
-    const plan=makeCharacterChase(oldPlan?oldPlan.map(slot=>chaseCharacter(slot,phase)):from,to,params.chaseCycles);
+    const plan=makeCharacterChase(oldPlan?oldPlan.map(slot=>chaseCharacter(slot,phase)):from,to,cycles);
     if(oldPlan&&atlas?.has(face))plan.forEach((slot,index)=>{
       const old=oldPlan[index];
       slot.fromWidth=old?((old.fromWidth??(old.from?glyphFor(old.from,face).width:0))*(1-phase)+(old.to?glyphFor(old.to,face).width:0)*phase):0;
@@ -1127,12 +1311,6 @@ function arcBaselineAtInner(profile,inner,flip=false){
     return (flip?glyph.ascent:glyph.descent)+Math.sqrt(Math.max(0,inner*inner-nearX*nearX));
   }));
 }
-function arcBaselineAtOuter(profile,outer,flip=false){
-  return Math.min(...profile.ink.map(glyph=>{
-    const farX=Math.max(Math.abs(glyph.left),Math.abs(glyph.right));
-    return Math.sqrt(Math.max(0,outer*outer-farX*farX))-(flip?glyph.descent:glyph.ascent);
-  }));
-}
 function packedArcContent(id,inner,profiles,canFlip=false){
   const flipOnly=canFlip==='only';
   const entries=profiles.map(profile=>{
@@ -1179,117 +1357,162 @@ function measure(){
   const stampProfiles=tracks.map(()=>stampProfile);
   const numberProfiles=tracks.map((_,i)=>contentProfile(String(i+1),params.titleSize,params.titleFace));
   const groupProfile=contentProfile(params.band,params.titleSize,params.titleFace),albumProfile=contentProfile(params.album,params.albumSize,params.albumFace);
-  const sideProfiles=Array.from({length:sideCount},(_,i)=>contentProfile(sideLabel(i),params.sideSize,params.metadataFace));
-  const coverW=70,coverH=70,lineWidth=Math.max(.7,baseR*.003);
+  const sideProfiles=sideCaptions.map(label=>contentProfile(label,params.albumSize,params.albumFace));
+  const coverW=70,coverH=70;
   // UV-кадрирование сохраняет пропорции исходника внутри квадрата 70×70.
   const imageRatio=coverImage.naturalWidth&&coverImage.naturalHeight?coverImage.naturalWidth/coverImage.naturalHeight:1;
   const cropX=imageRatio>1?(1-1/imageRatio)/2:0,cropY=imageRatio<1?(1-imageRatio)/2:0;
   const coverUV={u0:cropX,v0:cropY,u1:1-cropX,v1:1-cropY};
+  const sideGap=24;
+  const albumGap=Math.max(6,params.albumSize/4);
+  const albumHeight=albumProfile.ascent+albumProfile.descent;
+  const albumHalfWidth=(albumProfile.right-albumProfile.left)/2;
+  const sideWidths=sideProfiles.map(profile=>profile.right-profile.left);
+  const sideRowWidth=sideWidths.reduce((total,width)=>total+width,0)+sideGap*(sideCount-1);
+  let nextSideX=-sideRowWidth/2;
+  const sideLayout=sideWidths.map(width=>{
+    const offsetX=nextSideX+width/2;
+    nextSideX+=width+sideGap;
+    return {offsetX,width:Math.max(44,width)};
+  });
   const pack=(centerR,gaps)=>{
     // Полоса прогресса 5 px; старые деления больше не резервируют место.
     // Реактивные волны рисуются поверх раскладки и не меняют её радиусы.
     const progressInner=Math.max(0,centerR-2.5),progressOuter=centerR+2.5;
     const progressBand=makePackedBand('progress',progressInner,progressOuter-progressInner);progressBand.radius=centerR;
-    const bands=[progressBand],nextInner=id=>bands[bands.length-1].outer+(gaps[RING_GAPS[id]]||0);
-    const addArc=(id,profiles,canFlip=false)=>{const result=packedArcContent(id,nextInner(id),profiles,canFlip);bands.push(result.band);return result.entries;};
+    const bands=[progressBand],nextInner=(id,reservedOuter=0)=>Math.max(bands.at(-1).outer,reservedOuter)+(gaps[RING_GAPS[id]]||0);
+    const addArc=(id,profiles,canFlip=false,reservedOuter=0)=>{
+      const result=packedArcContent(id,nextInner(id,reservedOuter),profiles,canFlip);
+      bands.push(result.band);
+      return result.entries;
+    };
     const timerEntries=addArc('timer',[timerProfile],'only');
     // Дополнительное кольцо в промежутке между таймлайном и прежним таймером.
     const timerHeight=timerProfile.ascent+timerProfile.descent;
     const timerInset=Math.max(0,((gaps.gapProgressTimer||0)-timerHeight)/2);
     const innerTimer=packedArcContent('timerInner',progressOuter+timerInset,[timerProfile],'only');
     bands.splice(1,0,innerTimer.band);
-    const albumInner=nextInner('album');
-    const halfCreditH=(creditProfile.ascent+creditProfile.descent)/2;
-    const albumInset=Math.max(halfCreditH,...sideProfiles.map(profile=>(profile.right-profile.left)/2));
-    const albumR=albumInner+albumInset;
-    const creditOuter=arcContentBounds(creditProfile,arcBaselineAtInner(creditProfile,albumInner)).outer;
-    const albumOuter=Math.max(creditOuter,
-      ...sideProfiles.map(profile=>Math.hypot(albumR+(profile.right-profile.left)/2,(profile.ascent+profile.descent)/2)));
-    // Мелкое авторство становится третьей строкой под двумя крупными кольцами.
-    // Ширина общей полосы зависит только от авторства и A/B; обложка вынесена наружу.
-    const creditR=arcBaselineAtOuter(creditProfile,albumOuter);
-    bands.push(makePackedBand('album',albumInner,albumOuter-albumInner));
-    const groupEntries=addArc('group',[groupProfile]);
-    const groupR=groupEntries[0].normalR;
-    const titleEntries=addArc('titles',titleProfiles,true),stampEntries=addArc('stamps',stampProfiles,true);
+    // Верхняя строка альбома помещается между дугой прогресса и авторством.
+    const albumOuter=Math.hypot(albumHalfWidth,progressOuter+albumGap+albumHeight);
+    const [creditEntry]=addArc('album',[creditProfile],false,SHOW_ALBUM_COVER?0:albumOuter+albumGap);
+    const albumClearance=bands.at(-1).inner-albumGap;
+    const albumTopRadius=Math.sqrt(Math.max(0,albumClearance**2-albumHalfWidth**2));
+    // Название группы и стороны занимают верх и низ одной полосы.
+    const groupInner=nextInner('group');
+    const groupR=arcBaselineAtInner(groupProfile,groupInner);
+    const sideR=Math.max(...sideProfiles.map(profile=>arcBaselineAtInner(profile,groupInner,true)));
+    const groupOuter=Math.max(arcContentBounds(groupProfile,groupR).outer,
+      ...sideProfiles.map(profile=>arcContentBounds(profile,sideR,true).outer));
+    bands.push(makePackedBand('group',groupInner,groupOuter-groupInner));
+    const titleEntries=addArc('titles',titleProfiles,true);
+    const stampEntries=addArc('stamps',stampProfiles,true);
     // Прямые номера сохраняют ориентацию при вращении: полоса вмещает угол
     // каждого прямоугольника во всех положениях, без запаса сверх диагонали.
     const numberHalf=Math.max(...numberProfiles.map(profile=>Math.hypot((profile.right-profile.left)/2,(profile.ascent+profile.descent)/2)));
     const numbersBand=makePackedBand('numbers',nextInner('numbers'),numberHalf*2);bands.push(numbersBand);
-    return {bands,centerR,r:numbersBand.radius,albumR,groupR,sideOffset:bands.find(band=>band.id==='group').radius,
-      rowRadii:[creditR,innerTimer.entries[0].flipR],titleEntries,stampEntries,
+    return {bands,centerR,r:numbersBand.radius,groupR,sideR,albumTopRadius,
+      rowRadii:[creditEntry.normalR,innerTimer.entries[0].flipR],titleEntries,stampEntries,
       titleR:titleEntries[0].normalR,timeR:stampEntries[0].normalR};
   };
   // Только значение панели. Общие очертания всех треков фиксируют полосы,
   // но ни длина строки, ни кадр перебора не могут изменить размер круга плей.
   const centerR=params.playCircleDiameter/2;
-  const layout=pack(centerR,params),{bands,r,albumR}=layout;
-  // От прежней оси обложки два кольца наружу: группа, затем названия треков.
-  const coverR=bands.find(band=>band.id==='titles').radius,albumCaptionOffset=coverR+(albumProfile.ascent-albumProfile.descent)/2;
-  const albumCaptionX=-(albumProfile.left+albumProfile.right)/2,albumWidth=albumProfile.width;
-  const extent=bands[bands.length-1].outer+Math.max(edge,params.schemeStroke/2);
-  const w=Math.max(hostW,extent*2),h=Math.max(hostH,extent*2),cx=w/2,cy=h/2,sideY=cy;
+  const layout=pack(centerR,params),{bands}=layout;
+  const coverR=bands.find(band=>band.id==='titles').radius;
+  const albumCaptionOffset=SHOW_ALBUM_COVER ? coverR+(albumProfile.ascent-albumProfile.descent)/2 :
+    albumProfile.ascent-layout.albumTopRadius;
+  const albumCaptionX=-(albumProfile.left+albumProfile.right)/2;
+  const extent=Math.max(bands.at(-1).outer,albumProfile.width/2)+Math.max(edge,params.schemeStroke/2);
+  const w=Math.max(hostW,extent*2),h=Math.max(hostH,extent*2),cx=w/2,cy=h/2;
   // Масштабируется вся сцена вместе с буквами и зонами нажатия. Ручки не меняются.
   const fitScale=Math.min(1,hostW/w,hostH/h);
   scene.style.width=w+'px';scene.style.height=h+'px';
   scene.style.transform=`translate(-50%,-50%) scale(${fitScale})`;
   const dpr=Math.min(2,window.devicePixelRatio||1),width=Math.round(w*dpr),height=Math.round(h*dpr);
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-  viewport={...layout,w,h,cx,cy,fitScale,baseR,coverR,albumCaptionOffset,albumCaptionX,albumWidth,coverW,coverH,coverUV,sideY,gap:0,main,secondary,
+  viewport={...layout,w,h,cx,cy,fitScale,baseR,coverR,albumCaptionOffset,albumCaptionX,coverW,coverH,coverUV,
+    sideLayout,gap:0,main,secondary,
     numberProfiles,sideProfiles,groupProfile,albumProfile,timerProfile,creditProfile};
   packedGeometryCache={key:JSON.stringify([params,hostW,hostH,window.devicePixelRatio,tracks,ALBUM_OFFSETS,coverImage.naturalWidth,coverImage.naturalHeight]),atlas:atlasIdentity,viewport};
 }
-function draw(){
+function draw(now=performance.now()){
   if(!gl||contextLost||fontLoadPending)return;
-  if(rebuildAtlas)makeAtlas();measure();const {w,h,cx,cy,r,baseR,centerR,rowRadii,albumR,groupR,coverR,albumCaptionOffset,albumCaptionX,coverW,coverH,coverUV,sideOffset,sideY,bands,titleEntries,stampEntries,numberProfiles,sideProfiles}=viewport;
+  if(rebuildAtlas)makeAtlas();measure();const {w,h,cx,cy,r,baseR,centerR,rowRadii,groupR,coverR,albumCaptionOffset,albumCaptionX,coverW,coverH,coverUV,
+    sideR,sideLayout,bands,titleEntries,stampEntries,numberProfiles,sideProfiles}=viewport;
   const background=rgba(params.background);document.body.style.background=params.background;
   const player=document.getElementById('player');player.style.color=params.numberColor;player.style.fontFamily=`"${FONT_FAMILY}",Arial,sans-serif`;
   player.style.fontWeight=FONT_FACES[params.titleFace].weight;player.style.fontStyle=FONT_FACES[params.titleFace].style;
   player.style.setProperty('--player-focus',params.numberColor);
   gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(...background);gl.clear(gl.COLOR_BUFFER_BIT);vertices=[];hitSpecs=[];
-  if(params.schemeVisible||params.ringBoundaries){
-    const segments=Math.max(64,Math.ceil(TAU*bands[bands.length-1].outer/4));
+  if(params.schemeVisible&&params.schemeFill>0){
+    const segments=Math.max(64,Math.ceil(TAU*bands.at(-1).outer/4));
     bands.forEach(band=>schemeBand(cx,cy,band,segments));
+  }
     // Обводки после всех заливок: соседняя полоса не закрывает половину стыка.
-    if(params.ringBoundaries){
-      const stroke=[1,1,1,params.schemeStrokeOpacity];
-      [...new Set(bands.flatMap(band=>[band.inner,band.outer]))].forEach(radius=>{
-        if(radius>0)arc(cx,cy,radius,0,TAU,1,stroke);
-      });
-    }
+  if(params.ringBoundaries){
+    const stroke=[1,1,1,params.schemeStrokeOpacity];
+    [...new Set(bands.flatMap(band=>[band.inner,band.outer]))].forEach(radius=>{
+      if(radius>0)arc(cx,cy,radius,0,TAU,1,stroke);
+    });
   }
   const album=rgba(params.albumColor),control=rgba(params.controlColor);
   const {titleSize:activeSize,metadataSize}=params;
   const lineWidth=Math.max(.7,baseR*.003);
   const visible=sideIndices();
+  const sectorTrack=trackAtAngle(sectorHoverAngle,visible);
   const inactiveOpacity=params.inactiveOpacityPercent/100;
-  // Номера, отметки и разделители уезжают по своим неизменным осям.
-  for(const kind of ['stamps','numbers'])for(const layer of sideLayers(performance.now(),kind)){
-    for(let slot=0;slot<layer.indices.length;slot++){
-      const i=layer.indices[slot],angle=slot*TAU/layer.indices.length+layer.rotation-Math.PI/2;
-      const x=cx+Math.cos(angle)*r,y=cy+Math.sin(angle)*r,active=i===layer.selected;
-      const profile=numberProfiles[i],opacity=(active?1:inactiveOpacity)*layer.opacity;
-      if(kind==='numbers'){
-        const tangent=angle+(Math.sin(angle)>.05?-Math.PI/2:Math.PI/2);
-        const dx=-(profile.left+profile.right)/2,dy=(profile.ascent-profile.descent)/2;
-        plainText(String(i+1),x+dx*Math.cos(tangent)-dy*Math.sin(tangent),y+dx*Math.sin(tangent)+dy*Math.cos(tangent),activeSize,rgba(params.numberColor,opacity),Infinity,params.titleFace,1,tangent);
-        if(layer.incoming){const hit=Math.max(44,profile.ascent+profile.descent+8);positionButton(numberButtons[i],x,y,hit,hit,tangent);}
+  const dividerColor=rgba(params.numberColor,inactiveOpacity);
+  const gripRadius=bands.at(-1).outer+14;
+  const gripHalfAngle=.84*Math.PI/visible.length;
+  // При смене стороны метки и номера движутся по своим окружностям.
+  for(const layer of sideLayers(now,'stamps')){
+    if(layer.opacity<=0)continue;
+    layer.indices.forEach((i,slot)=>{
+      const angle=slot*TAU/layer.indices.length+layer.rotation-Math.PI/2;
+      const sine=Math.sin(angle),flip=sine>TRACK_FLIP_LINE;
+      const stampR=flip?stampEntries[i].flipR:stampEntries[i].normalR;
+      const color=trackTextColor(params.metadataColor,i===layer.selected?.9:inactiveOpacity,i);
+      color[3]*=layer.opacity*sideFacingOpacity(sine,layer.facingBlend);
+      arcText(timeLabel(ALBUM_OFFSETS[i]),cx,cy,stampR,angle,metadataSize,color,Infinity,flip,params.metadataFace);
+    });
+  }
+  for(const layer of sideLayers(now,'numbers')){
+    if(!layer.incoming&&layer.opacity<=0)continue;
+    layer.indices.forEach((i,slot)=>{
+      const angle=slot*TAU/layer.indices.length+layer.rotation-Math.PI/2;
+      const sine=Math.sin(angle),x=cx+Math.cos(angle)*r,y=cy+sine*r;
+      const profile=numberProfiles[i],tangent=angle+(sine>TRACK_FLIP_LINE?-Math.PI/2:Math.PI/2);
+      const color=trackTextColor(params.numberColor,i===layer.selected?1:inactiveOpacity,i);
+      color[3]*=layer.opacity*sideFacingOpacity(sine,layer.facingBlend);
+      const dx=-(profile.left+profile.right)/2,dy=(profile.ascent-profile.descent)/2;
+      plainText(String(i+1),x+dx*Math.cos(tangent)-dy*Math.sin(tangent),y+dx*Math.sin(tangent)+dy*Math.cos(tangent),activeSize,color,Infinity,params.titleFace,1,tangent);
+      if(layer.incoming){
+        const hit=Math.max(44,profile.ascent+profile.descent+8);
+        positionButton(numberButtons[i],x,y,hit,hit,tangent);
       }
-      const flip=Math.sin(angle)>.05,stampR=flip?stampEntries[i].flipR:stampEntries[i].normalR;
-      if(kind==='stamps')arcText(timeLabel(ALBUM_OFFSETS[i]),cx,cy,stampR,angle,metadataSize,rgba(params.metadataColor,(active?.9:inactiveOpacity)*layer.opacity),Infinity,flip,params.metadataFace);
+    });
+    const fadedDivider=dividerColor.slice();
+    fadedDivider[3]*=layer.opacity;
+    for(const divider of inactiveTrackDividers(layer.indices,layer.selected,layer.rotation,cx,cy,r,activeSize)){
+      line(divider.x1,divider.y1,divider.x2,divider.y2,1,fadedDivider);
     }
-    if(kind==='numbers')for(const divider of inactiveTrackDividers(layer.indices,layer.selected,layer.rotation,cx,cy,r,activeSize)){
-      line(divider.x1,divider.y1,divider.x2,divider.y2,1,rgba(params.numberColor,inactiveOpacity*layer.opacity));
+  }
+  for(let slot=0;slot<visible.length;slot++){
+    const i=visible[slot],angle=slot*TAU/visible.length+rotation-Math.PI/2;
+    const grip=ringGripPhases[i];
+    if(grip>0){
+      arc(cx,cy,gripRadius,angle-gripHalfAngle,angle+gripHalfAngle,
+        .75+.75*grip,rgba(params.numberColor,.58*grip));
     }
   }
   for(let slot=0;slot<visible.length;slot++){
     const i=visible[slot];
     const angle=slot*TAU/visible.length+rotation-Math.PI/2,x=cx+Math.cos(angle)*r,y=cy+Math.sin(angle)*r;
-    const active=i===selectedIndex,opacity=active?1:inactiveOpacity;
-    const color=rgba(params.numberColor,opacity),visibleTitle=active?1:reveal;
+    const active=i===selectedIndex;
+    const visibleTitle=active?1:Math.max(0,Math.min(1,evaluateEase(params.revealEase,params.revealBez,titleRevealPhases[i])));
     const flip=Math.sin(angle)>.05;
     // Кегль задан ручкой: длинное название не уменьшает только одну строку.
-    const titleColor=rgba(params.titleColor,visibleTitle*(active?1:inactiveOpacity));
+    const titleColor=trackTextColor(params.titleColor,visibleTitle*(active?1:inactiveOpacity),i);
     const titleR=flip?titleEntries[i].flipR:titleEntries[i].normalR;
     const text=active&&detailTween
       ?arcChaseText(detailTween.title,detailPhase(),cx,cy,titleR,activeSize,titleColor,params.titleFace,angle,flip)
@@ -1299,7 +1522,7 @@ function draw(){
     const hitWidth=Math.max(44,text.width+12),hitHeight=Math.max(44,metrics.ascent+metrics.descent+sag+8);
     const titleAngle=angle+(flip?-Math.PI/2:Math.PI/2);
     const localY=(metrics.descent-metrics.ascent)/2+(flip?-sag:sag)/2;
-    positionButton(titleButtons[i],tx-Math.sin(titleAngle)*localY,ty+Math.cos(titleAngle)*localY,hitWidth,hitHeight,titleAngle);titleButtons[i].hidden=!(showTitles||active);
+    positionButton(titleButtons[i],tx-Math.sin(titleAngle)*localY,ty+Math.cos(titleAngle)*localY,hitWidth,hitHeight,titleAngle);titleButtons[i].hidden=!(showTitles||active||i===sectorTrack);
   }
   const rows=detailRows(),phase=detailPhase();
   rows.forEach((value,i)=>{
@@ -1309,13 +1532,16 @@ function draw(){
     else arcText(value,cx,cy,rr,angle,size,color,Infinity,flip,face);
   });
   arcText(params.band,cx,cy,groupR,-Math.PI/2,activeSize,album,Infinity);
-  if(coverReady)quad(cx,cy+coverR,coverW,coverH,0,[1,1,1,1],coverUV,2);
+  const drawCover=SHOW_ALBUM_COVER&&coverReady;
+  if(drawCover)quad(cx,cy+coverR,coverW,coverH,0,[1,1,1,1],coverUV,2);
   const fraction=Math.max(0,Math.min(1,elapsed/durationFor(selectedIndex)));
   const {start,sweep}=controlArc('timeline'),end=start+sweep,trackColor=rgba(params.progressColor,.25),filledColor=rgba(params.progressColor);
-  arc(cx,cy,centerR,start,end,5,trackColor);
+  const hoverWidthGain=2.5;
+  const timelineWidth=5+hoverWidthGain*timelineHoverPhase;
+  arc(cx,cy,centerR,start,end,timelineWidth,trackColor);
   if(fraction>0){
     const tip=start+fraction*sweep,waveLength=Math.min(params.waveLength,centerR*fraction*sweep);
-    arc(cx,cy,centerR,start,tip,5,filledColor);
+    arc(cx,cy,centerR,start,tip,timelineWidth,filledColor);
     if(musicPulse>0&&musicSpectrum&&waveLength>0&&params.waveHeight>0){
       // Три тонкие дуги расходятся в обе стороны, постепенно растворяясь.
       const span=waveLength/centerR,segments=Math.max(12,Math.ceil(waveLength/2));
@@ -1332,30 +1558,48 @@ function draw(){
       }
     }
   }
-  const volumeArc=controlArc('volume'),volumeR=controlRadius(centerR,'volume'),volume=audio.muted?0:audio.volume;
-  arc(cx,cy,volumeR,volumeArc.start,volumeArc.start+volumeArc.sweep,5,trackColor);
-  if(volume>0)arc(cx,cy,volumeR,volumeArc.start,volumeArc.start+volumeArc.sweep*volume,5,filledColor);
-  volumeButton.setAttribute('aria-valuenow',String(Math.round(volume*100)));
-  volumeButton.setAttribute('aria-valuetext',`${Math.round(volume*100)}%`);
+  const volumeArc=controlArc('volume'),volumeR=controlRadius(centerR,'volume'),volume=currentVolume();
+  const volumePercent=Math.round(volume*100),volumeLabel=`${volumePercent}%`;
+  const volumeWidth=5+hoverWidthGain*volumeLabelPhase;
+  arc(cx,cy,volumeR,volumeArc.start,volumeArc.start+volumeArc.sweep,volumeWidth,trackColor);
+  if(volume>0)arc(cx,cy,volumeR,volumeArc.start,volumeArc.start+volumeArc.sweep*volume,volumeWidth,filledColor);
+  if(volumeLabelPhase>0){
+    // Центр треугольника между осью плеера и концами внутренней дуги.
+    const offset=volumeR/3;
+    const {left,right,ascent,descent}=contentProfile(volumeLabel,VOLUME_LABEL_SIZE,VOLUME_LABEL_FACE);
+    plainText(volumeLabel,cx-offset-(left+right)/2,cy-offset+(ascent-descent)/2,
+      VOLUME_LABEL_SIZE,rgba(params.progressColor,volumeLabelPhase),Infinity,VOLUME_LABEL_FACE);
+  }
+  volumeButton.setAttribute('aria-valuenow',String(volumePercent));
+  volumeButton.setAttribute('aria-valuetext',volumeLabel);
   positionButton(volumeButton,cx-volumeR*.55,cy-volumeR*.55,Math.max(44,volumeR),Math.max(44,volumeR));
   progress.setAttribute('aria-valuemax',String(durationFor(selectedIndex)));
   progress.setAttribute('aria-valuenow',String(Math.floor(elapsed)));
   progress.setAttribute('aria-valuetext',`${timeLabel(elapsed)} из ${timeLabel(durationFor(selectedIndex))}`);
-  const iconSpan=params.playButtonSize;
+  const iconScale=1+.2*playHover;
+  const iconSpan=params.playButtonSize*iconScale;
   // Вертикальная линия + поворачивается, две линии расходятся в =.
   for(const direction of [-1,1]){
     const angle=direction===1?(1-playMorph)*Math.PI/2:0,y=cy+direction*playMorph*iconSpan/6;
-    quad(cx,y,iconSpan,1,angle,control);
+    quad(cx,y,iconSpan,iconScale,angle,control);
   }
   positionButton(playButton,cx,cy,Math.max(44,centerR*.6),Math.max(44,centerR*.6));
   sideButtons.forEach((b,i)=>{
-    const x=cx+(i-(sideCount-1)/2)*sideOffset*2,profile=sideProfiles[i];
-    plainText(sideLabel(i),x-(profile.left+profile.right)/2,sideY+(profile.ascent-profile.descent)/2,params.sideSize,rgba(params.albumColor,i===activeSide?1:inactiveOpacity),Infinity,params.metadataFace);
-    positionButton(b,x,sideY,44,Math.max(44,profile.ascent+profile.descent+8));
+    const {offsetX,width}=sideLayout[i],profile=sideProfiles[i];
+    const angle=Math.PI/2-offsetX/sideR;
+    const textAngle=angle+(profile.left+profile.right)/(2*sideR);
+    const color=hoverTextColor(params.albumColor,i===activeSide?1:inactiveOpacity,sideHoverPhases[i]);
+    arcText(sideCaptions[i],cx,cy,sideR,textAngle,profile.size,color,Infinity,true,profile.face);
+    const hitR=sideR-(profile.ascent-profile.descent)/2;
+    const sag=hitR*(1-Math.cos(width/(2*hitR)));
+    positionButton(b,cx+Math.cos(angle)*(hitR-sag/2),cy+Math.sin(angle)*(hitR-sag/2),
+      width,Math.max(44,profile.ascent+profile.descent+sag+8),angle-Math.PI/2);
   });
+  if(!drawCover)plainText(params.album,cx+albumCaptionX,cy+albumCaptionOffset,params.albumSize,album,Infinity,params.albumFace);
   gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
   const stride=FLOATS*4;for(const [location,size,offset] of [[locations.position,2,0],[locations.uv,2,8],[locations.color,4,16],[locations.textured,1,32]]){gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,stride,offset);}
   gl.uniform2f(locations.size,w,h);gl.uniform2f(locations.resolution,canvas.width,canvas.height);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,coverTexture);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.drawArrays(gl.TRIANGLES,0,vertices.length/FLOATS);
+  if(!drawCover)return;
   // Difference: читаем уже нарисованную обложку и фон, затем накладываем
   // маску букв. Альфа сглаживает края, цвет равен abs(фон − цвет текста).
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,backdropTexture);
@@ -1381,17 +1625,69 @@ function tick(now){
     if(t>=1)playTween=null;
     dirty=true;
   }
-  if(turn){const t=Math.min(1,(now-turn.start)/turn.duration),ease=evaluateEase(turn.ease??params.turnEase,turn.ease?[.42,0,.58,1]:params.turnBez,t);rotation=turn.from+(turn.to-turn.from)*ease;if(t>=1){rotation=turn.to;displayIndex=selectedIndex;turn=null;}dirty=true;}
+  if(turn){
+    const t=Math.min(1,(now-turn.start)/turn.duration);
+    const ease=evaluateEase(turn.ease,turn.fromWheel?params.turnBez:[.42,0,.58,1],t);
+    rotation=turn.from+(turn.to-turn.from)*ease;
+    if(t>=1){rotation=turn.to;displayIndex=selectedIndex;turn=null;}
+    dirty=true;
+  }
   if(detailTween){if(now-detailTween.start>=detailTween.duration)detailTween=null;dirty=true;}
-  if(sideTween){if(now-sideTween.start>=sideTween.duration+200)sideTween=null;dirty=true;}
-  const target=showTitles?1:0,change=reducedMotion.matches||params.revealMs===0?1:dt*1000/params.revealMs;
-  if(revealPhase!==target){revealPhase=target>revealPhase?Math.min(target,revealPhase+change):Math.max(target,revealPhase-change);reveal=Math.max(0,Math.min(1,evaluateEase(params.revealEase,params.revealBez,revealPhase)));dirty=true;}
+  if(sideTween){
+    if(now>=sideTween.start+sideTween.duration+SIDE_STAMP_DELAY)sideTween=null;
+    dirty=true;
+  }
+  const visibleTracks=sideIndices(),sectorTrack=trackAtAngle(sectorHoverAngle,visibleTracks);
+  const gripTrack=ringDrag?.started&&ringDrag.side===activeSide
+    ? ringDrag.gripTrack : trackAtAngle(ringHoverAngle,visibleTracks);
+  const hoveredTrack=ringDrag?.started?gripTrack:trackAtAngle(trackHoverAngle,visibleTracks);
+  const hoverStep=reducedMotion.matches?1:dt/.12;
+  if(playHover!==playHoverTarget){
+    playHover+=Math.sign(playHoverTarget-playHover)*Math.min(hoverStep,Math.abs(playHoverTarget-playHover));
+    dirty=true;
+  }
+  let hoverAnimating=playHover!==playHoverTarget;
+  const activeControl=progressDrag?.kind??hoveredControl;
+  const volumeLabelTarget=activeControl==='volume'||volumeButton.matches(':focus-visible')?1:0;
+  if(volumeLabelPhase!==volumeLabelTarget){
+    volumeLabelPhase+=Math.sign(volumeLabelTarget-volumeLabelPhase)*Math.min(hoverStep,Math.abs(volumeLabelTarget-volumeLabelPhase));
+    hoverAnimating ||= volumeLabelPhase!==volumeLabelTarget;
+    dirty=true;
+  }
+  const timelineHoverTarget=activeControl==='timeline'?1:0;
+  if(timelineHoverPhase!==timelineHoverTarget){
+    timelineHoverPhase+=Math.sign(timelineHoverTarget-timelineHoverPhase)*Math.min(hoverStep,Math.abs(timelineHoverTarget-timelineHoverPhase));
+    hoverAnimating ||= timelineHoverPhase!==timelineHoverTarget;
+    dirty=true;
+  }
+  const change=reducedMotion.matches||params.revealMs===0?1:dt*1000/params.revealMs;
+  let titlesFading=false;
+  for(const [phases,hovered,indices] of [[ringGripPhases,gripTrack,visibleTracks],[trackHoverPhases,hoveredTrack,visibleTracks],
+    [sideHoverPhases,hoveredSide,sideCaptions.keys()]]){
+    for(const index of indices){
+      const target=index===hovered?1:0,previous=phases[index];
+      if(previous===target)continue;
+      const next=Math.max(0,Math.min(1,previous+(target?hoverStep:-hoverStep)));
+      phases[index]=next;
+      hoverAnimating ||= next!==target;
+      dirty ||= next!==previous;
+    }
+  }
+  for(const index of visibleTracks){
+    const target=showTitles||index===sectorTrack||index===selectedIndex?1:0;
+    const previous=titleRevealPhases[index];
+    if(previous===target)continue;
+    const next=index===selectedIndex?1:Math.max(0,Math.min(1,previous+(target?change:-change)));
+    titleRevealPhases[index]=next;
+    titlesFading ||= next!==target;
+    dirty ||= next!==previous;
+  }
   if(playing&&!document.hidden){elapsed=Number.isFinite(audio.currentTime)?audio.currentTime:0;dirty=true;}
-  if(dirty){dirty=false;try{draw();}catch(error){fail('Не удалось отрисовать WebGL-сцену: '+error.message);return;}}
-  if(turn||playTween||detailTween||sideTween||revealPhase!==target||musicPulse>0||(playing&&!document.hidden))frame=requestAnimationFrame(tick);
+  if(dirty){dirty=false;try{draw(now);}catch(error){fail('Не удалось отрисовать WebGL-сцену: '+error.message);return;}}
+  if(turn||playTween||detailTween||sideTween||titlesFading||hoverAnimating||musicPulse>0||(playing&&!document.hidden))frame=requestAnimationFrame(tick);
   else lastTime=0;
 }
-canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLost=true;if(frame)cancelAnimationFrame(frame);frame=0;failure.textContent='WebGL приостановлен браузером. Восстанавливаем сцену…';failure.hidden=false;});
+canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLost=true;if(frame)cancelAnimationFrame(frame);frame=0;sideTween=null;failure.textContent='WebGL приостановлен браузером. Восстанавливаем сцену…';failure.hidden=false;});
 canvas.addEventListener('webglcontextrestored',()=>{contextLost=false;try{initializeGL();lastTime=0;invalidate();}catch(error){fail(error.message);}});
 const resizeObserver=new ResizeObserver(invalidate);
 resizeObserver.observe(scene);
@@ -1413,10 +1709,10 @@ loadFonts().catch(()=>{});
   'use strict';
   const api=window.PlayerStand;
   const PANEL_KEY='osnova-player-ring-kreator-panel-v1';
-  // В панель входят только эти тринадцать величин. Скрытые параметры эффекта
+  // В панель входят только эти величины. Скрытые параметры эффекта
   // остаются в каноническом хранилище PlayerStand и здесь не сбрасываются.
   const keys=[
-    'titleSize','titleFace','metadataSize','metadataFace','creditSize','creditFace','albumSize','albumFace','sideSize','sideMs','sideEase','playCircleDiameter','playButtonSize','inactiveOpacityPercent','ringBoundaries','waveHeight','waveLength',
+    'titleSize','titleFace','metadataSize','metadataFace','creditSize','creditFace','albumSize','albumFace','sideMs','sideEase','wheelChaseMs','playCircleDiameter','playButtonSize','inactiveOpacityPercent','ringBoundaries','waveHeight','waveLength',
     'gapProgressTimer','gapTimerAlbum','gapAlbumCredits',
     'gapCreditsTitles','gapTitlesStamps','gapStampsNumbers'
   ];
@@ -1441,12 +1737,20 @@ loadFonts().catch(()=>{});
     }
     return {
       read(){
-        try{const saved=JSON.parse(storage.getItem(key)||'null');return saved?.version===1?clean(saved.params):{...factoryDefaults};}
+        try{
+          const saved=JSON.parse(storage.getItem(key)||'null');
+          if(saved?.version===2)return clean(saved.params);
+          if(saved?.version===1){
+            // Обновляем кегль и начертание альбома в прежнем эталоне, сохраняя остальные настройки.
+            return clean({...saved.params,albumSize:factoryDefaults.albumSize,albumFace:factoryDefaults.albumFace});
+          }
+          return {...factoryDefaults};
+        }
         catch{return {...factoryDefaults};}
       },
       save(values){
         const params=clean(values,true);
-        storage.setItem(key,JSON.stringify({version:1,params}));
+        storage.setItem(key,JSON.stringify({version:2,params}));
         return params;
       }
     };
@@ -1457,6 +1761,7 @@ loadFonts().catch(()=>{});
   );
   const D=defaultsStore.read();
   const faces=api.schema.flatMap(group=>group.fields).find(field=>field.key==='titleFace').options.map(option=>[option.value,option.label]);
+  const gapField={pole:true,edinica:''};
   const ZAKON=[
     ['h','Набор'],
     ['g','Основной'],
@@ -1468,19 +1773,17 @@ loadFonts().catch(()=>{});
     ['g','Авторство и релиз'],
     ['creditSize','Кегль','кегль'],
     ['creditFace','Начертание','выбор',{iz:faces}],
-    ['g','Название альбома'],
+    ['g','Альбом и стороны'],
     ['albumSize','Кегль','кегль',{ot0:6,do:96,shag:1}],
     ['albumFace','Начертание','выбор',{iz:faces}],
-    ['g','Стороны пластинки'],
-    ['sideSize','Кегль','кегль'],
     ['h','Плеер'],
     ['g','Смена трека и стороны'],
     ['sideMs','Длительность','время',{ot0:0,do:4000,shag:10}],
     ['sideEase','Движение','выбор',{organ:'select',iz:[['равномерная','Равномерно'],['степенная','С замедлением'],['bezier','Безье · плавно']]}],
-    ['g','Круг плей'],
-    ['playCircleDiameter','Диаметр','размер',{ot0:44,do:2000,shag:1}],
-    ['g','Знак плей / пауза'],
-    ['playButtonSize','Размер','длина',{ot0:12,do:160,shag:1}],
+    ['wheelChaseMs','Перебор при скролле','время',{ot0:0,do:650,shag:25}],
+    ['g','Плей / пауза'],
+    ['playCircleDiameter','Диаметр круга','размер',{ot0:44,do:2000,shag:1}],
+    ['playButtonSize','Размер значка','длина',{ot0:12,do:160,shag:1}],
     ['g','Неактивные элементы'],
     ['inactiveOpacityPercent','Непрозрачность','сила',{ot0:0,do:100,shag:1}],
     ['g','Границы колец'],
@@ -1489,30 +1792,24 @@ loadFonts().catch(()=>{});
     ['waveHeight','Высота','длина',{ot0:0,do:100,shag:1}],
     ['waveLength','Длина участка','длина',{ot0:0,do:1000,shag:1}],
     ['h','Между кольцами'],
-    ['g','Прогресс → таймер'],
-    ['gapProgressTimer','Зазор','зазор',{ot0:0,do:120}],
-    ['g','Таймер → авторство и обложка'],
-    ['gapTimerAlbum','Зазор','зазор',{ot0:0,do:120}],
-    ['g','Авторство и обложка → группа'],
-    ['gapAlbumCredits','Зазор','зазор',{ot0:0,do:120}],
-    ['g','Группа → названия треков'],
-    ['gapCreditsTitles','Зазор','зазор',{ot0:0,do:120}],
-    ['g','Названия треков → отметки времени'],
-    ['gapTitlesStamps','Зазор','зазор',{ot0:0,do:120}],
-    ['g','Отметки времени → номера'],
-    ['gapStampsNumbers','Зазор','зазор',{ot0:0,do:120}]
+    ['gapProgressTimer','Прогресс → таймер','зазор',gapField],
+    ['gapTimerAlbum','Таймер → авторство','зазор',gapField],
+    ['gapAlbumCredits','Авторство → группа','зазор',gapField],
+    ['gapCreditsTitles','Группа → названия треков','зазор',gapField],
+    ['gapTitlesStamps','Названия треков → отметки времени','зазор',gapField],
+    ['gapStampsNumbers','Отметки времени → номера','зазор',gapField]
   ];
   const DESC={
     titleSize:'Основной текст: номера треков, активное название, группа, альбом и текущий таймер. Кегль в пикселях; оси строк проходят по базовым линиям.',
     titleFace:'Начертание основного текста Helvetica Neue. Полосы пересчитываются по размерам букв.',
     metadataSize:'Дополнительный текст: неактивные названия и неподвижные отметки времени на альбоме. Кегль в пикселях.',
-    sideSize:'Отдельный размер букв A и B в пикселях.',
-    sideMs:'Длительность перехода между треками и сторонами в миллисекундах. Меньше — быстрее; 0 — мгновенно. При смене трека кольцо только поворачивается. При смене стороны номера уходят сразу, отметки времени — через 200 мс.',
-    sideEase:'Равномерно — постоянная скорость; с замедлением — быстрый старт и мягкая остановка; Безье — плавный старт и остановка.',
+    sideMs:'Длительность движения в миллисекундах. При смене стороны номера и метки времени плавно сменяются по кругу. При 0 смена мгновенная.',
+    sideEase:'Равномерно — постоянная скорость. С замедлением и Безье смягчают остановку. При смене стороны оба режима также смягчают старт.',
+    wheelChaseMs:'Как долго перебираются знаки при смене трека колесом. Следующий шаг можно сделать до конца перебора. Ноль отключает эффект при скролле.',
     creditSize:'Кегль строки авторов, даты и типа релиза в пикселях. Размер остальных надписей не меняется; кольцо пересчитывается по этой строке.',
     creditFace:'Отдельное начертание Helvetica Neue для авторства, даты и типа релиза.',
-    albumSize:'Отдельный кегль названия альбома в пикселях. Размер обложки — 70 × 70 px.',
-    albumFace:'Отдельное начертание Helvetica Neue для названия альбома поверх обложки.',
+    albumSize:'Общий кегль названия альбома и надписей side a и side b в пикселях.',
+    albumFace:'Общее начертание Helvetica Neue для названия альбома и надписей side a и side b.',
     metadataFace:'Начертание дополнительного текста Helvetica Neue.',
     playCircleDiameter:'Диаметр центрального круга плей в пикселях, задаваемый только этой ручкой. Полукруг прогресса и область перемотки изменяются вместе с ним. При переключении треков размер не меняется.',
     playButtonSize:'Размер знака плей / пауза в пикселях. Настраивается независимо от диаметра центрального круга.',
@@ -1521,8 +1818,8 @@ loadFonts().catch(()=>{});
     waveHeight:'Расстояние, на которое расходятся тонкие дуги внутрь и наружу от прогресса, в пикселях. Яркость реагирует на музыку. Ноль скрывает дуги.',
     waveLength:'Длина участка с волнами вдоль заполненной дуги в пикселях. В начале трека ограничена длиной уже заполненного прогресса. Ноль скрывает волны.',
     gapProgressTimer:'Расстояние в пикселях между внешней границей шкалы прогресса и внутренней границей полосы текущего таймера.',
-    gapTimerAlbum:'Расстояние в пикселях между полосой текущего таймера и полосой авторства с релизом, A/B, обложки и названия альбома.',
-    gapAlbumCredits:'Расстояние в пикселях между полосой авторства и обложки и крупным кольцом названия группы.',
+    gapTimerAlbum:'Расстояние в пикселях между полосой текущего таймера и полосой авторства с релизом.',
+    gapAlbumCredits:'Расстояние в пикселях между полосой авторства и крупным кольцом названия группы.',
     gapCreditsTitles:'Расстояние в пикселях между соседними крупными кольцами группы и названий треков.',
     gapTitlesStamps:'Расстояние в пикселях между полосой названий треков и полосой неподвижных отметок времени на альбоме.',
     gapStampsNumbers:'Расстояние в пикселях между полосой отметок времени и внешней полосой номеров. Ноль стыкует соседние границы.'
@@ -1572,6 +1869,13 @@ loadFonts().catch(()=>{});
     .player-kreator-compact .st-grp-sh{cursor:default;pointer-events:none}
     .player-kreator-compact .st-grp-imya{white-space:normal;line-height:1.35}
     .player-kreator-compact .st-grp-sh:disabled{opacity:1}
+    .player-kreator-compact .row[data-k^="gap"]{min-height:36px}
+    .player-kreator-compact .row[data-k^="gap"] .st-uvod{display:none}
+    .player-kreator-compact .row[data-k^="gap"] .st-pole{width:58px;padding:0 24px 0 6px}
+    .player-kreator-compact .row[data-k^="gap"] .st-pole-obl::after{
+      content:"px";position:absolute;right:8px;top:50%;transform:translateY(-50%);
+      color:var(--st-text-2);font:11px var(--st-font);pointer-events:none
+    }
     .player-kreator-compact .player-panel-actions{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 24px;border-top:1px solid var(--st-border)}
     .player-kreator-compact .player-panel-action{display:block;margin:0;width:100%;min-height:36px;font-size:11px;line-height:1.2;white-space:normal}
     .player-kreator-compact .player-reference-status{grid-column:1/-1;margin:0;font-size:11px;line-height:1.35;color:var(--st-text)}
