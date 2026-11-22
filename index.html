@@ -1,6 +1,10 @@
 <!doctype html>
 <!--
 ЗАКОН СТЕНДА
+Локальная проба изображения: цвет задаёт глубину точек; частоты музыки двигают соответствующие цвета.
+Картинка и плеер включаются независимо. Параметры картинки живут в отдельной панели.
+Точки расступаются от курсора и плавно возвращаются; сила, радиус и возврат задаются в панели.
+Когда плеер скрыт, драг вращает картинку даже на паузе, колесо плавно меняет её размер.
 Диск смотрит на заданный диаметр центра и реальные размеры содержимого.
 Диаметр центра задаётся только ручкой панели и никогда не увеличивается автоматически.
 Если диску тесно в окне, расширяется поле.
@@ -42,7 +46,7 @@
 идёт снизу своей внутренней полосы, по читаемой перевёрнутой дуге.
 Прогресс — гладкая полоса 5 px от 12 часов по часовой стрелке до 9:
 полупрозрачная шкала заполняется белым. Внутренняя дуга от 9 до 12 — громкость.
-При наведении на сектор громкости дуга слегка утолщается, процент появляется в центре.
+При наведении на сектор громкости дуга слегка утолщается. Значок громкости виден постоянно.
 Перетаскивание внутри сектора работает по углу, как на дуге. Сектор прогресса
 перематывает трек, сектор громкости меняет уровень. Обе дуги реагируют на наведение.
 Колесо внутри круга
@@ -93,7 +97,7 @@
 @font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Bold Italic');font-weight:700;font-style:italic;font-display:block}
 @font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Heavy Italic');font-weight:800;font-style:italic;font-display:block}
 @font-face{font-family:'Player Helvetica Neue';src:local('Helvetica Neue Black Italic');font-weight:900;font-style:italic;font-display:block}
-*{box-sizing:border-box}body{margin:0;background:#181818;color:#ffffff;font-family:'Player Helvetica Neue','Helvetica Neue',Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#0c0c0e;color:#ffffff;font-family:'Player Helvetica Neue','Helvetica Neue',Arial,sans-serif}
 button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #a4bbff;outline-offset:3px}
 html,body{width:100%;height:100%;overflow:hidden}
 #stand{display:flex;height:100dvh;align-items:stretch}#player{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden}
@@ -116,6 +120,8 @@ html,body{width:100%;height:100%;overflow:hidden}
 <body>
 <main id="stand">
   <section id="player" aria-label="Плеер в виде диска">
+    <canvas id="image-scene" aria-label="Изображение из цветных точек. Перетаскивание поворачивает объём."></canvas>
+    <p id="image-notice" role="status"></p>
     <div id="scene">
       <canvas id="disc" aria-hidden="true"></canvas>
       <div id="hit-layer" role="group" aria-label="Треки и воспроизведение"></div>
@@ -154,7 +160,7 @@ const FONT_FACES=Object.fromEntries([
   ['heavy-italic','Heavy Italic',800,'italic'],['black-italic','Black Italic',900,'italic']
 ].map(([key,label,weight,style])=>[key,{label,weight,style}]));
 const FONT_FAMILY='Player Helvetica Neue';
-const VOLUME_LABEL_SIZE=24,VOLUME_LABEL_FACE='medium';
+const VOLUME_ICON_SIZE=24;
 const SHOW_ALBUM_COVER=false;
 const TEXT_FACE_KEYS=['titleFace','metadataFace','creditFace','albumFace'];
 const RING_GAPS={timer:'gapProgressTimer',album:'gapTimerAlbum',group:'gapAlbumCredits',titles:'gapCreditsTitles',stamps:'gapTitlesStamps',numbers:'gapStampsNumbers'};
@@ -172,7 +178,7 @@ const DEFAULTS = Object.freeze({
   playIconScale:.45,playIconStroke:1,playIconMs:240,playIconEase:'bezier',playIconBez:[.4,0,.2,1],
   dragGain:1,dragThreshold:6,
   turnEase:'степенная', turnBez:[.22,.61,.36,1], revealEase:'равномерная', revealBez:[0,0,1,1],
-  background:'#181818', textColor:'#ffffff', numberColor:'#ffffff', titleColor:'#ffffff', metadataColor:'#ffffff',
+  background:'#0c0c0e', textColor:'#ffffff', numberColor:'#ffffff', titleColor:'#ffffff', metadataColor:'#ffffff',
   albumColor:'#ffffff', controlColor:'#ffffff', progressColor:'#ffffff', progressTrackColor:'#666666', progressDivisions:10, inactiveOpacityPercent:INACTIVE_TRACK_OPACITY*100,
   seekStepMs:1000,trackWheelMs:100,wheelThreshold:40,
   schemeVisible:true,schemeFill:0,schemeStrokeOpacity:.35,schemeStroke:0,ringBoundaries:false,
@@ -286,7 +292,7 @@ const SIDE_CAPACITY=7; // Закон пользователя: максимум 
 const params={...DEFAULTS}; let tracks=INITIAL_TRACKS.map(t=>({...t}));
 const fields=new Map(SCHEMA.flatMap(g=>g.fields).map(f=>[f.key,f]));
 function fontSpec(size,faceName=params.titleFace){const face=FONT_FACES[faceName];return `${face.style} ${face.weight} ${size}px "${FONT_FAMILY}"`;}
-function usedFaces(){return [...new Set([...TEXT_FACE_KEYS.map(key=>params[key]),VOLUME_LABEL_FACE])];}
+function usedFaces(){return [...new Set(TEXT_FACE_KEYS.map(key=>params[key]))];}
 let fontLoadRevision=0,fontLoadPending=true,fontMetricsReady=false;
 function loadFonts(){
   const revision=++fontLoadRevision;fontLoadPending=true;fontMetricsReady=false;
@@ -483,11 +489,11 @@ const trackHoverPhases=tracks.map(()=>0);
 let ringHoverAngle=null,trackHoverAngle=null;
 let playMorph=0,playMorphTarget=0,playTween=null;
 let playHover=0,playHoverTarget=0;
-let hoveredControl=null,volumeLabelPhase=0,timelineHoverPhase=0;
+let hoveredControl=null,volumeIconPhase=0,timelineHoverPhase=0;
 let detailTween=null;
 let viewport={w:1,h:1,cx:0,cy:0,r:1},hitSpecs=[],dirty=true;
 const numberButtons=[],titleButtons=[],sideButtons=[];
-function getState(){return {selectedIndex,playing,elapsed,audioError,albumOffsets:ALBUM_OFFSETS.slice(),activeSide,sideLabel:sideLabel(activeSide),sideCount,visibleTrackIndices:sideIndices(),sideTrackCount:sideIndices().length,selectedSideIndex:selectedIndex-sideStart(),trackCount:tracks.length,tracks:tracks.map(t=>({...t})),storageAvailable};}
+function getState(){return {selectedIndex,playing,elapsed,duration:durationFor(selectedIndex),audioError,albumOffsets:ALBUM_OFFSETS.slice(),activeSide,sideLabel:sideLabel(activeSide),sideCount,visibleTrackIndices:sideIndices(),sideTrackCount:sideIndices().length,selectedSideIndex:selectedIndex-sideStart(),trackCount:tracks.length,tracks:tracks.map(t=>({...t})),storageAvailable};}
 function notify(){const state=getState();subscribers.forEach(fn=>fn(state));}
 function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({version:10,albumId:ALBUM_ID,params,tracks}));storageAvailable=true;}catch{storageAvailable=false;}}
 if(migratedLegacy&&storageAvailable&&!legacyTypography&&!legacyPlayCircle)save();
@@ -675,7 +681,7 @@ audio.addEventListener('loadedmetadata',()=>{
   if(pendingSeek>0){audio.currentTime=Math.min(pendingSeek,Math.max(0,durationFor(loadedIndex)-.01));pendingSeek=0;}
   elapsed=audio.currentTime;updateStatus();notify();invalidate();
 });
-audio.addEventListener('timeupdate',()=>{if(loadedIndex===selectedIndex){elapsed=audio.currentTime;invalidate();}});
+audio.addEventListener('timeupdate',()=>{if(loadedIndex===selectedIndex&&!audio.seeking){elapsed=audio.currentTime;invalidate();}});
 for(const event of ['play','pause','ended'])audio.addEventListener(event,syncMediaState);
 audio.addEventListener('error',reportAudioError);
 loadAudio(selectedIndex);
@@ -1004,6 +1010,7 @@ scene.addEventListener('click',event=>{
 },{capture:true});
 document.getElementById('player').addEventListener('wheel',event=>{
   // Shift оставляет прокрутку страницы; Ctrl — штатное масштабирование браузера.
+  if(scene.inert)return;
   if(event.shiftKey||event.ctrlKey||!viewport.centerR)return;
   if(ringDrag||progressDrag){event.preventDefault();return;}
   const delta=(event.deltaY||event.deltaX)*(event.deltaMode===1?16:event.deltaMode===2?viewport.h:1);
@@ -1035,7 +1042,21 @@ function evaluateEase(name,bez,t){
   let lo=0,hi=1;for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(cubic(mid,b[0],b[2])<t)lo=mid;else hi=mid;}
   return t<=0?0:t>=1?1:cubic((lo+hi)/2,b[1],b[3]);
 }
-window.PlayerStand={params,defaults:DEFAULTS,schema:SCHEMA,setParam,resetParams,getState,setSide,selectTrack,togglePlay,seekAudio,setTrack,evaluateEase,loadFont:loadFonts,getGeometry:()=>({...viewport,rotation}),subscribe(fn){subscribers.add(fn);return()=>subscribers.delete(fn);}};
+function getAudioBands(){
+  const bands=new Float32Array(8);
+  if(!playing||!musicAnalyser||audio.readyState<2)return bands;
+  musicAnalyser.getByteFrequencyData(musicSpectrum);
+  const binHz=musicContext.sampleRate/musicAnalyser.fftSize;
+  for(let band=0;band<bands.length;band++){
+    const lo=Math.max(1,Math.floor(45*Math.pow(12000/45,band/8)/binHz));
+    const hi=Math.min(musicSpectrum.length-1,Math.ceil(45*Math.pow(12000/45,(band+1)/8)/binHz));
+    let total=0;
+    for(let i=lo;i<=hi;i++)total+=musicSpectrum[i]/255;
+    bands[band]=hi>=lo?total/(hi-lo+1):0;
+  }
+  return bands;
+}
+window.PlayerStand={params,defaults:DEFAULTS,schema:SCHEMA,setParam,resetParams,getState,setSide,selectTrack,togglePlay,seekAudio,setTrack,getAudioBands,evaluateEase,loadFont:loadFonts,getGeometry:()=>({...viewport,rotation}),subscribe(fn){subscribers.add(fn);return()=>subscribers.delete(fn);}};
 updateLabels();updateStatus();
 
 // WebGL: цветные треугольники + буквы из созданного в памяти атласа.
@@ -1047,7 +1068,7 @@ if(SHOW_ALBUM_COVER)coverImage.src='./cover-v2.png';
 let vertices=[];const FLOATS=9,TAU=Math.PI*2;
 function fail(message){failure.textContent=message;failure.hidden=false;hits.hidden=true;audio.pause();playing=false;updateStatus();}
 function initializeGL(){
-  gl=canvas.getContext('webgl',{alpha:false,antialias:true,premultipliedAlpha:false,preserveDrawingBuffer:false});
+  gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:false});
   if(!gl)throw new Error('WebGL недоступен. Откройте файл в браузере с включённым аппаратным ускорением.');
   const vertexSource=`attribute vec2 a_pos;attribute vec2 a_uv;attribute vec4 a_color;attribute float a_texture;uniform vec2 u_size;varying vec2 v_uv;varying vec4 v_color;varying float v_texture;void main(){gl_Position=vec4(a_pos.x/u_size.x*2.0-1.0,1.0-a_pos.y/u_size.y*2.0,0.0,1.0);v_uv=a_uv;v_color=a_color;v_texture=a_texture;}`;
   const fragmentSource=`precision mediump float;varying vec2 v_uv;varying vec4 v_color;varying float v_texture;uniform sampler2D u_atlas;uniform sampler2D u_cover;uniform sampler2D u_backdrop;uniform vec2 u_resolution;void main(){if(v_texture>2.5){vec3 backdrop=texture2D(u_backdrop,gl_FragCoord.xy/u_resolution).rgb;float a=texture2D(u_atlas,v_uv).a*v_color.a;gl_FragColor=vec4(abs(backdrop-v_color.rgb),a);}else if(v_texture>1.5){gl_FragColor=texture2D(u_cover,v_uv)*v_color;}else{float a=mix(1.0,texture2D(u_atlas,v_uv).a,v_texture);gl_FragColor=vec4(v_color.rgb,v_color.a*a);}}`;
@@ -1057,7 +1078,11 @@ function initializeGL(){
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
   buffer=gl.createBuffer();texture=gl.createTexture();coverTexture=gl.createTexture();backdropTexture=gl.createTexture();coverReady=false;
   locations={position:gl.getAttribLocation(program,'a_pos'),uv:gl.getAttribLocation(program,'a_uv'),color:gl.getAttribLocation(program,'a_color'),textured:gl.getAttribLocation(program,'a_texture'),size:gl.getUniformLocation(program,'u_size'),resolution:gl.getUniformLocation(program,'u_resolution'),sampler:gl.getUniformLocation(program,'u_atlas'),coverSampler:gl.getUniformLocation(program,'u_cover'),backdropSampler:gl.getUniformLocation(program,'u_backdrop')};
-  gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1i(locations.sampler,0);gl.uniform1i(locations.coverSampler,1);gl.uniform1i(locations.backdropSampler,2);rebuildAtlas=true;
+  gl.useProgram(program);gl.enable(gl.BLEND);
+  // Цвет накапливается с прозрачностью, альфа — без повторного умножения.
+  // Браузер накладывает готовый прозрачный холст на изображение один раз.
+  gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform1i(locations.sampler,0);gl.uniform1i(locations.coverSampler,1);gl.uniform1i(locations.backdropSampler,2);rebuildAtlas=true;
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,backdropTexture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0]));
   for(const [key,value] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,key,value);
@@ -1120,6 +1145,20 @@ function quad(x,y,w,h,angle,color,glyph,mode=glyph?1:0){
 }
 function line(x1,y1,x2,y2,width,color){quad((x1+x2)/2,(y1+y2)/2,Math.hypot(x2-x1,y2-y1),width,Math.atan2(y2-y1,x2-x1),color);}
 function arc(cx,cy,r,start,end,width,color){const count=Math.max(8,Math.ceil(Math.abs(end-start)*r/7));for(let i=0;i<count;i++){const a=start+(end-start)*i/count,b=start+(end-start)*(i+1)/count;line(cx+Math.cos(a)*r,cy+Math.sin(a)*r,cx+Math.cos(b)*r,cy+Math.sin(b)*r,width,color);}}
+function soundIcon(x,y,size,volume,color){
+  const outline=[[-.44,-.14],[-.24,-.14],[0,-.36],[0,.36],[-.24,.14],[-.44,.14]];
+  outline.forEach((point,i)=>{
+    const next=outline[(i+1)%outline.length];
+    line(x+point[0]*size,y+point[1]*size,x+next[0]*size,y+next[1]*size,1,color);
+  });
+  if(volume>0){
+    arc(x-size*.06,y,size*.3,-Math.PI/3,Math.PI/3,1,color);
+    if(volume>.5)arc(x-size*.06,y,size*.48,-Math.PI/3,Math.PI/3,1,color);
+  }else{
+    line(x+size*.16,y-size*.12,x+size*.4,y+size*.12,1,color);
+    line(x+size*.16,y+size*.12,x+size*.4,y-size*.12,1,color);
+  }
+}
 function schemeBand(cx,cy,band,count){
   const {inner,outer}=band;
   if(outer<=inner)return;
@@ -1439,7 +1478,7 @@ function draw(now=performance.now()){
   if(!gl||contextLost||fontLoadPending)return;
   if(rebuildAtlas)makeAtlas();measure();const {w,h,cx,cy,r,baseR,centerR,rowRadii,groupR,coverR,albumCaptionOffset,albumCaptionX,coverW,coverH,coverUV,
     sideR,sideLayout,bands,titleEntries,stampEntries,numberProfiles,sideProfiles}=viewport;
-  const background=rgba(params.background);document.body.style.background=params.background;
+  const background=[0,0,0,0];document.body.style.background='#0c0c0e';
   const player=document.getElementById('player');player.style.color=params.numberColor;player.style.fontFamily=`"${FONT_FAMILY}",Arial,sans-serif`;
   player.style.fontWeight=FONT_FACES[params.titleFace].weight;player.style.fontStyle=FONT_FACES[params.titleFace].style;
   player.style.setProperty('--player-focus',params.numberColor);
@@ -1560,16 +1599,13 @@ function draw(now=performance.now()){
   }
   const volumeArc=controlArc('volume'),volumeR=controlRadius(centerR,'volume'),volume=currentVolume();
   const volumePercent=Math.round(volume*100),volumeLabel=`${volumePercent}%`;
-  const volumeWidth=5+hoverWidthGain*volumeLabelPhase;
+  const volumeWidth=5+hoverWidthGain*volumeIconPhase;
   arc(cx,cy,volumeR,volumeArc.start,volumeArc.start+volumeArc.sweep,volumeWidth,trackColor);
   if(volume>0)arc(cx,cy,volumeR,volumeArc.start,volumeArc.start+volumeArc.sweep*volume,volumeWidth,filledColor);
-  if(volumeLabelPhase>0){
-    // Центр треугольника между осью плеера и концами внутренней дуги.
-    const offset=volumeR/3;
-    const {left,right,ascent,descent}=contentProfile(volumeLabel,VOLUME_LABEL_SIZE,VOLUME_LABEL_FACE);
-    plainText(volumeLabel,cx-offset-(left+right)/2,cy-offset+(ascent-descent)/2,
-      VOLUME_LABEL_SIZE,rgba(params.progressColor,volumeLabelPhase),Infinity,VOLUME_LABEL_FACE);
-  }
+  // Середина сектора, на 10 px ближе к центру от внутреннего края дуги.
+  const volumeIconRadius=Math.max(0,volumeR-(5+hoverWidthGain)/2-VOLUME_ICON_SIZE/2-10);
+  const volumeIconOffset=volumeIconRadius/Math.SQRT2;
+  soundIcon(cx-volumeIconOffset,cy-volumeIconOffset,VOLUME_ICON_SIZE,volume,rgba(params.progressColor));
   volumeButton.setAttribute('aria-valuenow',String(volumePercent));
   volumeButton.setAttribute('aria-valuetext',volumeLabel);
   positionButton(volumeButton,cx-volumeR*.55,cy-volumeR*.55,Math.max(44,volumeR),Math.max(44,volumeR));
@@ -1578,10 +1614,17 @@ function draw(now=performance.now()){
   progress.setAttribute('aria-valuetext',`${timeLabel(elapsed)} из ${timeLabel(durationFor(selectedIndex))}`);
   const iconScale=1+.2*playHover;
   const iconSpan=params.playButtonSize*iconScale;
-  // Вертикальная линия + поворачивается, две линии расходятся в =.
-  for(const direction of [-1,1]){
-    const angle=direction===1?(1-playMorph)*Math.PI/2:0,y=cy+direction*playMorph*iconSpan/6;
-    quad(cx,y,iconSpan,iconScale,angle,control);
+  // Контурный треугольник плавно переходит в две линии паузы.
+  const playPoints=[[-.3,-.5],[.6,0],[-.3,.5]];
+  const pausePoints=[[[-.5,-1/6],[.5,-1/6]],[[.5,1/6],[-.5,1/6]]];
+  for(let i=0;i<3;i++){
+    const from=playPoints[i],to=playPoints[(i+1)%3];
+    const target=pausePoints[i]||[from,to];
+    const mix=(a,b)=>a+(b-a)*playMorph;
+    const color=i===2?[control[0],control[1],control[2],control[3]*(1-playMorph)]:control;
+    if(color[3]>0)line(cx+mix(from[0],target[0][0])*iconSpan,cy+mix(from[1],target[0][1])*iconSpan,
+      cx+mix(to[0],target[1][0])*iconSpan,cy+mix(to[1],target[1][1])*iconSpan,
+      params.playIconStroke*iconScale,color);
   }
   positionButton(playButton,cx,cy,Math.max(44,centerR*.6),Math.max(44,centerR*.6));
   sideButtons.forEach((b,i)=>{
@@ -1648,10 +1691,10 @@ function tick(now){
   }
   let hoverAnimating=playHover!==playHoverTarget;
   const activeControl=progressDrag?.kind??hoveredControl;
-  const volumeLabelTarget=activeControl==='volume'||volumeButton.matches(':focus-visible')?1:0;
-  if(volumeLabelPhase!==volumeLabelTarget){
-    volumeLabelPhase+=Math.sign(volumeLabelTarget-volumeLabelPhase)*Math.min(hoverStep,Math.abs(volumeLabelTarget-volumeLabelPhase));
-    hoverAnimating ||= volumeLabelPhase!==volumeLabelTarget;
+  const volumeIconTarget=activeControl==='volume'||volumeButton.matches(':focus-visible')?1:0;
+  if(volumeIconPhase!==volumeIconTarget){
+    volumeIconPhase+=Math.sign(volumeIconTarget-volumeIconPhase)*Math.min(hoverStep,Math.abs(volumeIconTarget-volumeIconPhase));
+    hoverAnimating ||= volumeIconPhase!==volumeIconTarget;
     dirty=true;
   }
   const timelineHoverTarget=activeControl==='timeline'?1:0;
@@ -1682,7 +1725,7 @@ function tick(now){
     titlesFading ||= next!==target;
     dirty ||= next!==previous;
   }
-  if(playing&&!document.hidden){elapsed=Number.isFinite(audio.currentTime)?audio.currentTime:0;dirty=true;}
+  if(playing&&!document.hidden&&!audio.seeking){elapsed=Number.isFinite(audio.currentTime)?audio.currentTime:0;dirty=true;}
   if(dirty){dirty=false;try{draw(now);}catch(error){fail('Не удалось отрисовать WebGL-сцену: '+error.message);return;}}
   if(turn||playTween||detailTween||sideTween||titlesFading||hoverAnimating||musicPulse>0||(playing&&!document.hidden))frame=requestAnimationFrame(tick);
   else lastTime=0;
@@ -1702,8 +1745,825 @@ loadFonts().catch(()=>{});
 <script src="./panel.js"></script>
 <script src="./panel-lib/obyavlenie.js"></script>
 <script src="./panel-lib/toggle.js"></script>
+<script src="./panel-lib/segment.js"></script>
 <script src="./panel-lib/schyot.js"></script>
 <script src="./panel-lib/zametka.js"></script>
+<script>
+(() => {
+  'use strict';
+  const DEFAULTS = Object.freeze({
+    "imageVisible": true,
+    "playerVisible": true,
+    "mode": "audio",
+    "renderStyle": "rays",
+    "rayLength": 80,
+    "scale": 104.9,
+    "opacity": 60,
+    "cornerRadius": 50,
+    "edgeSoftness": 30,
+    "depth": 560,
+    "cloudThickness": 0,
+    "density": 300,
+    "pointSize": 1.4,
+    "particleGlow": 35,
+    "sphere": 0,
+    "yaw": 6,
+    "pitch": -28,
+    "turns": 2,
+    "spin3D": 41,
+    "rotationLag": 900,
+    "parallax": 12,
+    "parallaxMs": 350,
+    "cursorStrength": 108,
+    "cursorRadius": 470,
+    "cursorReturn": 400,
+    "sound": 230,
+    "smoothing": 960,
+    "transition": 800,
+    "musicRedBand": "0",
+    "musicRedGain": 25,
+    "musicOrangeBand": "0",
+    "musicOrangeGain": 100,
+    "musicYellowBand": "1",
+    "musicYellowGain": 100,
+    "musicGreenBand": "3",
+    "musicGreenGain": 100,
+    "musicCyanBand": "5",
+    "musicCyanGain": 175,
+    "musicBlueBand": "6",
+    "musicBlueGain": 195,
+    "musicVioletBand": "7",
+    "musicVioletGain": 100,
+    "musicNeutralBand": "0",
+    "musicNeutralGain": 160
+  });
+  const STORAGE_KEY='player-color-depth-image-v1';
+  const resetDefaults={...DEFAULTS};
+  const settings={...DEFAULTS};
+  const COLOR_LINKS=[
+    ['musicRed','Красный'],['musicOrange','Оранжевый'],['musicYellow','Жёлтый'],['musicGreen','Зелёный'],
+    ['musicCyan','Голубой / бирюзовый'],['musicBlue','Синий'],['musicViolet','Фиолетовый / розовый'],['musicNeutral','Белый / серый']
+  ];
+  const frequencyNames=['Глубокий бас','Бас','Низкая середина','Середина','Верхняя середина','Высокие','Верхние','Самые высокие'];
+  const AUDIO_BAND_OPTIONS=[['off','Не реагирует'],['all','Весь звук'],...frequencyNames.map((name,i)=>[
+    String(i),name+' · '+Math.round(45*Math.pow(12000/45,i/8))+'–'+Math.round(45*Math.pow(12000/45,(i+1)/8))+' Гц'
+  ])];
+  const fields=[
+    ['imageVisible','Картинка','двоичное',{podpisi:['Показать картинку','Скрыть картинку']}],
+    ['playerVisible','Плеер','двоичное',{podpisi:['Показать плеер','Скрыть плеер']}],
+    ['mode','Режим','выбор',{organ:'select',iz:[['audio','По музыке'],['flat','Плоскость'],['volume','Объём']]}],
+    ['renderStyle','Элементы','выбор',{iz:[['points','Точки'],['rays','Лучи']]}],
+    ['scale','Размер','сила',{ot0:20,do:400,shag:.1}],
+    ['opacity','Непрозрачность','сила',{ot0:0,do:100,shag:1}],
+    ['cornerRadius','Скругление углов','сила',{ot0:0,do:50,shag:1}],
+    ['edgeSoftness','Мягкость краёв','сила',{ot0:0,do:30,shag:1}],
+    ['depth','Глубина','длина',{ot0:0,do:800,shag:5}],
+    ['cloudThickness','Толщина облака','длина',{ot0:0,do:800,shag:5}],
+    ['density','Частиц по ширине','счёт',{ot0:80,do:640,shag:10}],
+    ['pointSize','Размер частиц','длина',{ot0:.5,do:8,shag:.1}],
+    ['particleGlow','Свечение частиц','сила',{ot0:0,do:100,shag:5}],
+    ['rayLength','Длина лучей','длина',{ot0:0,do:400,shag:2}],
+    ['sphere','Сворачивание в шар','сила',{ot0:0,do:100,shag:1}],
+    ['yaw','Поворот','угол',{organ:'слайдер',ot0:-180,do:180,shag:1}],
+    ['pitch','Наклон','угол',{organ:'слайдер',ot0:-70,do:70,shag:1}],
+    ['turns','Оборотов за трек','счёт',{ot0:0,do:12,shag:1}],
+    ['spin3D','Размах по осям 3D','угол',{organ:'слайдер',ot0:0,do:70,shag:1}],
+    ['rotationLag','Догоняющее движение','порог времени',{ot0:0,do:4000,shag:25}],
+    ['parallax','Поворот за курсором','угол',{organ:'слайдер',ot0:0,do:35,shag:1}],
+    ['parallaxMs','Плавность поворота','порог времени',{ot0:0,do:2000,shag:25}],
+    ['cursorStrength','Сила отталкивания','длина',{ot0:0,do:300,shag:1}],
+    ['cursorRadius','Радиус действия','длина',{ot0:0,do:600,shag:5}],
+    ['cursorReturn','Возврат точек','порог времени',{ot0:0,do:2000,shag:25}],
+    ['sound','Сила звука','сила',{ot0:0,do:300,shag:5}],
+    ['smoothing','Сглаживание звука','порог времени',{ot0:30,do:1200,shag:10}],
+    ['transition','Переход формы','порог времени',{ot0:0,do:2400,shag:25}],
+    ...COLOR_LINKS.flatMap(([key,label])=>[
+      [key+'Band',label+' — частоты','выбор',{organ:'select',iz:AUDIO_BAND_OPTIONS}],
+      [key+'Gain',label+' — сила','сила',{ot0:0,do:300,shag:5}]
+    ])
+  ];
+  function validValue(key,value){
+    if(typeof DEFAULTS[key]==='boolean')return typeof value==='boolean';
+    const options=fields.find(field=>field[0]===key)?.[3];
+    if(typeof DEFAULTS[key]==='string')return options?.iz?.some(([choice])=>choice===value)??false;
+    return Number.isFinite(value)&&value>=options.ot0&&value<=options.do;
+  }
+  try{
+    const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
+    for(const key of Object.keys(DEFAULTS))if(validValue(key,saved?.[key]))settings[key]=saved[key];
+  }catch{}
+  const style=document.createElement('style');
+  style.textContent=`
+    #image-scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:default}
+    #image-scene.is-image-interactive{cursor:grab}
+    #image-scene.is-image-interactive:active{cursor:grabbing}
+    body.image-player-hidden #scene{visibility:hidden;pointer-events:none}
+    #image-notice{position:absolute;left:24px;bottom:80px;margin:0;max-width:420px;color:#edede9;font-size:14px}
+    #image-notice:empty{display:none}
+    .image-panel-tabs{display:flex;gap:4px;padding:16px 24px 10px}
+    .image-panel-tabs button{flex:1;padding:9px 12px;border:0;border-radius:4px;color:var(--st-text-2);background:transparent;font:12px var(--st-font)}
+    .image-panel-tabs button[aria-pressed="true"]{background:var(--st-card);color:var(--st-text);box-shadow:inset 0 0 0 1px var(--st-hairline)}
+    .image-panel-file{display:block;padding:6px 24px 14px;font:12px/1.5 var(--st-font);color:var(--st-text-2)}
+    .image-panel-file input{display:block;max-width:100%;margin-top:8px;font:11px var(--st-font);color:var(--st-text)}
+    .image-panel-file input::file-selector-button{padding:6px 8px;margin-right:8px;border:1px solid var(--st-hairline);border-radius:4px;
+      background:var(--st-card);color:var(--st-text);font:inherit;cursor:pointer}
+    .image-panel-heading{padding:4px 24px 0;margin:0;color:var(--st-text);font:500 18px/1.3 var(--st-font)}
+    .image-panel-note{padding:8px 24px 12px;margin:0;color:var(--st-text-2);font:11px/1.5 var(--st-font)}
+    .image-panel-save{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 24px 14px}
+  `;
+  document.head.append(style);
+  const canvas=document.getElementById('image-scene');
+  const host=document.getElementById('player');
+  const notice=document.getElementById('image-notice');
+  const api=window.PlayerStand;
+  const audio=document.getElementById('audio');
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  let image=new Image(),imageRevision=0,aspect=1.5;
+  let gl=null,program=null,buffer=null,locations=null,vertexCount=0;
+  let frame=0,lastTime=0,form=settings.mode==='flat'?0:1,pointerDrag=null;
+  let width=1,height=1,pixelRatio=1;
+  let boundSamples=[],projectionCache=null;
+  let currentBands=new Float32Array(8),ringRotation=0;
+  let rotationOffset=0,rotationTrack=null;
+  let musicTime=0,pausedSeek=false;
+  const rotationMotion={value:0,velocity:0};
+  const yawMotion={value:settings.yaw*Math.PI/180,velocity:0},pitchMotion={value:settings.pitch*Math.PI/180,velocity:0};
+  const audioPose={yaw:{value:0,velocity:0},pitch:{value:0,velocity:0}};
+  const parallaxMotion={yaw:{value:0,velocity:0},pitch:{value:0,velocity:0}};
+  const cursor={inside:false,clientX:0,clientY:0};
+  const cursorMotion={
+    x:{value:NaN,velocity:0},y:{value:NaN,velocity:0},
+    influence:{value:0,velocity:0}
+  };
+  const framing={
+    fit:{value:NaN,velocity:0},
+    x:{value:NaN,velocity:0},
+    y:{value:NaN,velocity:0}
+  };
+  let imagePanel=null,saveStatus=null;
+  let resetButton=null,resetSnapshot=null,resetTimer=0;
+  let sourceReady=false,contextLost=false,failed=false,dragMoved=false;
+
+  function clearResetUndo(){
+    resetSnapshot=null;clearTimeout(resetTimer);resetTimer=0;
+    if(resetButton)resetButton.textContent='Сбросить настройки';
+  }
+
+  function save(){
+    try{
+      localStorage.setItem(STORAGE_KEY,JSON.stringify(settings));
+      return true;
+    }catch{
+      return false;
+    }
+  }
+  function applyVisibility(){
+    canvas.hidden=!settings.imageVisible;
+    canvas.style.display=settings.imageVisible?'block':'none';
+    canvas.style.opacity=settings.opacity/100;
+    if(!settings.imageVisible)clearCursor();
+    canvas.classList.toggle('is-image-interactive',!settings.playerVisible);
+    canvas.setAttribute('aria-label',settings.playerVisible?'Изображение из цветных точек или лучей.':
+      'Картинка. Перетаскивание вращает, колесо приближает и отдаляет.');
+    document.body.classList.toggle('image-player-hidden',!settings.playerVisible);
+    document.getElementById('scene').inert=!settings.playerVisible;
+    if(settings.playerVisible)api.setParam('background',api.defaults.background);
+  }
+  function requestFrame(){
+    if(!frame&&!contextLost&&sourceReady&&!document.hidden&&settings.imageVisible&&!failed)frame=requestAnimationFrame(render);
+  }
+  function updateSetting(key){
+    clearResetUndo();
+    if(['density','renderStyle','cornerRadius','edgeSoftness'].includes(key))rebuildPoints();
+    applyVisibility();
+    save();
+    if(saveStatus)saveStatus.textContent='';
+    requestFrame();
+  }
+  function reportError(message){
+    failed=true;notice.textContent=message;
+    if(frame)cancelAnimationFrame(frame);
+    frame=0;
+  }
+  function createShader(type,source){
+    const shader=gl.createShader(type);
+    gl.shaderSource(shader,source);gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){
+      const message=gl.getShaderInfoLog(shader);gl.deleteShader(shader);throw new Error(message);
+    }
+    return shader;
+  }
+  function initialize(){
+    gl=canvas.getContext('webgl',{alpha:false,antialias:false,premultipliedAlpha:false});
+    if(!gl)throw new Error('WebGL недоступен. Включи аппаратное ускорение браузера.');
+    const vertex=createShader(gl.VERTEX_SHADER,`
+      precision highp float;
+      attribute vec3 a_position;
+      attribute vec3 a_color;
+      attribute float a_band;
+      attribute float a_endpoint;
+      attribute float a_opacity;
+      attribute float a_volume;
+      uniform vec2 u_view;
+      uniform vec2 u_angles,u_origin;
+      uniform vec2 u_pointer;
+      uniform float u_pointerStrength,u_pointerRadius,u_pointerMix;
+      uniform float u_scale,u_depth,u_thickness,u_form,u_sphere,u_time,u_sound,u_size,u_ratio,u_fit,u_roll;
+      uniform float u_bands[8];
+      uniform mediump float u_rays;
+      uniform float u_rayLength;
+      varying vec3 v_color;
+      varying float v_opacity,v_endpoint;
+      void main(){
+        float energy=0.0;
+        for(int i=0;i<8;i++){if(abs(a_band-float(i))<0.5)energy=u_bands[i];}
+        vec3 p=vec3(a_position.xy*u_scale,(a_position.z*u_depth+a_volume*u_thickness)*u_form);
+        float motion=energy*u_sound*u_form;
+        float phase=a_position.x*7.0+a_position.y*5.0;
+        p.z+=motion*(0.6+0.4*sin(u_time*2.1+phase));
+        p.xy+=vec2(sin(phase+u_time),cos(phase-u_time*0.8))*motion*0.12;
+        float longitude=a_position.x*1.9;
+        float latitude=a_position.y*1.5;
+        vec3 sphere=vec3(sin(longitude)*cos(latitude),sin(latitude),cos(longitude)*cos(latitude))*u_scale*0.42;
+        sphere.z+=a_position.z*u_depth*0.3+a_volume*u_thickness+motion;
+        p=mix(p,sphere,u_sphere*u_form);
+        p.z+=u_rays*u_rayLength*a_endpoint;
+        float cy=cos(u_angles.x),sy=sin(u_angles.x),cx=cos(u_angles.y),sx=sin(u_angles.y);
+        p=vec3(p.x*cy+p.z*sy,p.y,-p.x*sy+p.z*cy);
+        p=vec3(p.x,p.y*cx-p.z*sx,p.y*sx+p.z*cx);
+        float perspective=1100.0/max(380.0,1100.0-p.z);
+        vec2 projected=p.xy*perspective;
+        // Ось Y направлена вверх: такая матрица вращает картинку по часовой.
+        vec2 screen=vec2(projected.x*cos(u_roll)+projected.y*sin(u_roll),
+          -projected.x*sin(u_roll)+projected.y*cos(u_roll));
+        screen=(screen-u_origin)*u_fit;
+        // Поле курсора считается после проекции: его радиус и сила — экранные пиксели.
+        if(u_pointerMix>0.0&&u_pointerStrength>0.0&&u_pointerRadius>0.0){
+          vec2 away=screen-u_pointer;
+          float cursorDistance=length(away);
+          vec2 direction=cursorDistance>0.001?away/cursorDistance:vec2(cos(phase),sin(phase));
+          float influence=1.0-smoothstep(0.0,u_pointerRadius,cursorDistance);
+          screen+=direction*u_pointerStrength*u_pointerMix*influence;
+        }
+        gl_Position=vec4(screen/u_view*2.0,clamp(-p.z/1800.0,-0.95,0.95),1.0);
+        float seed=fract(sin(dot(a_position.xy,vec2(127.1,311.7)))*43758.5453);
+        // Размер яркого ядра задаёт ручка; вокруг него остаётся место для ореола.
+        gl_PointSize=clamp(u_size*2.5*(0.75+0.5*seed)*u_ratio*perspective,1.0,64.0);
+        float nearness=smoothstep(0.6,1.6,perspective);
+        v_color=a_color*mix(0.85+0.3*seed+energy*0.2,1.0,u_rays)*mix(0.65,1.15,nearness);
+        v_opacity=clamp(max(max(a_color.r,a_color.g),a_color.b)*9.0,0.0,1.0)*a_opacity*mix(0.6,1.0,nearness);
+        v_endpoint=a_endpoint;
+      }
+    `);
+    const fragment=createShader(gl.FRAGMENT_SHADER,`
+      precision mediump float;
+      varying vec3 v_color;
+      varying float v_opacity,v_endpoint;
+      uniform mediump float u_rays;
+      uniform float u_particleGlow;
+      void main(){
+        if(u_rays>0.5){
+          float opacity=v_opacity*mix(0.55,0.025,v_endpoint);
+          gl_FragColor=vec4(v_color,opacity);
+          return;
+        }
+        float radius=length(gl_PointCoord-vec2(0.5))*2.0;
+        float core=1.0-smoothstep(0.26,0.46,radius);
+        float halo=exp(-radius*radius*5.0)*(1.0-smoothstep(0.8,1.0,radius));
+        float opacity=max(core,halo*u_particleGlow*0.45)*v_opacity;
+        if(opacity<0.005)discard;
+        gl_FragColor=vec4(v_color*(1.0+core*0.25),opacity);
+      }
+    `);
+    program=gl.createProgram();
+    gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);
+    gl.deleteShader(vertex);gl.deleteShader(fragment);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+    buffer=gl.createBuffer();
+    locations={};
+    for(const name of ['position','color','band','endpoint','opacity','volume'])locations[name]=gl.getAttribLocation(program,'a_'+name);
+    for(const name of ['view','angles','origin','pointer','pointerStrength','pointerRadius','pointerMix','scale','depth','thickness','form','sphere','time','sound','size','ratio','fit','roll','rays','rayLength','particleGlow'])
+      locations[name]=gl.getUniformLocation(program,'u_'+name);
+    locations.bands=gl.getUniformLocation(program,'u_bands[0]');
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    gl.clearColor(12/255,12/255,14/255,1);
+    failed=false;
+  }
+  function colorGroupFor(hue,saturation){
+    if(saturation<.08)return 7;
+    if(hue<15||hue>=345)return 0;
+    if(hue<45)return 1;
+    if(hue<85)return 2;
+    if(hue<160)return 3;
+    if(hue<200)return 4;
+    if(hue<255)return 5;
+    return 6;
+  }
+  function colorAudioBands(bands){
+    const average=bands.reduce((sum,value)=>sum+value,0)/bands.length;
+    return Float32Array.from(COLOR_LINKS,([key])=>{
+      const route=settings[key+'Band'];
+      const energy=route==='off'?0:route==='all'?average:(bands[Number(route)]||0);
+      return energy*settings[key+'Gain']/100;
+    });
+  }
+  function imageEdgeOpacity(x,y){
+    // Скруглённая маска живёт в плоскости картинки и вращается вместе с ней.
+    const halfWidth=.5,halfHeight=.5/aspect,shortSide=Math.min(1,1/aspect);
+    const radius=shortSide*settings.cornerRadius/100;
+    const feather=shortSide*settings.edgeSoftness/100;
+    const qx=Math.abs(x)-halfWidth+radius,qy=Math.abs(y)-halfHeight+radius;
+    const distance=Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-radius;
+    if(feather===0)return distance<=0?1:0;
+    const t=Math.max(0,Math.min(1,-distance/feather));
+    return t*t*(3-2*t);
+  }
+  function rebuildPoints(){
+    if(!gl||contextLost||!sourceReady)return;
+    const columns=Math.round(settings.density);
+    const rows=Math.max(1,Math.round(columns/aspect));
+    const sample=document.createElement('canvas');
+    sample.width=columns;sample.height=rows;
+    const context=sample.getContext('2d',{willReadFrequently:true});
+    context.drawImage(image,0,0,columns,rows);
+    const pixels=context.getImageData(0,0,columns,rows).data;
+    const points=[];
+    const rays=settings.renderStyle==='rays';
+    for(let y=0;y<rows;y++){
+      for(let x=0;x<columns;x++){
+        const i=(y*columns+x)*4;
+        const r=pixels[i]/255,g=pixels[i+1]/255,b=pixels[i+2]/255;
+        const max=Math.max(r,g,b),min=Math.min(r,g,b),range=max-min;
+        if(max<.045||pixels[i+3]<32)continue;
+        let hue=0;
+        if(range>0){
+          if(max===r)hue=((g-b)/range+6)%6;
+          else if(max===g)hue=(b-r)/range+2;
+          else hue=(r-g)/range+4;
+          hue*=60;
+        }
+        // Условная шкала цвета: красный вперёд, синий в глубину.
+        // Нейтральные цвета остаются близко к исходной плоскости.
+        const spectral=Math.max(0,Math.min(1,1-hue/270));
+        const saturation=max?range/max:0;
+        const depth=(spectral*2-1)*saturation;
+        const band=colorGroupFor(hue,saturation);
+        // Стабильный небольшой разброс убирает вид регулярной пиксельной сетки.
+        const randomX=Math.sin(x*127.1+y*311.7)*43758.5453;
+        const randomY=Math.sin(x*269.5+y*183.3)*43758.5453;
+        const jitterX=(randomX-Math.floor(randomX)-.5)*.75/columns;
+        const jitterY=(randomY-Math.floor(randomY)-.5)*.75/Math.max(1,rows-1)/aspect;
+        const px=x/(columns-1)-.5+jitterX,py=(.5-y/Math.max(1,rows-1))/aspect+jitterY;
+        const opacity=imageEdgeOpacity(px,py)*pixels[i+3]/255;
+        if(opacity<.001)continue;
+        const randomZ=Math.sin(x*419.2+y*371.9)*43758.5453;
+        const volume=randomZ-Math.floor(randomZ)-.5;
+        points.push(px,py,depth,r,g,b,band,0,opacity,volume);
+        if(rays)points.push(px,py,depth,r,g,b,band,1,opacity,volume);
+      }
+    }
+    vertexCount=points.length/10;
+    boundSamples=[];
+    const stride=Math.max(1,Math.floor(vertexCount/4096))*10;
+    for(let i=0;i<points.length;i+=stride)boundSamples.push(points[i],points[i+1],points[i+2],points[i+9]);
+    projectionCache=null;
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(points),gl.STATIC_DRAW);
+    requestFrame();
+  }
+  function loadImage(url,revoke=false){
+    const revision=++imageRevision;
+    const next=new Image();
+    next.onload=()=>{
+      if(revoke)URL.revokeObjectURL(url);
+      if(revision!==imageRevision)return;
+      image=next;aspect=image.naturalWidth/image.naturalHeight;sourceReady=true;failed=false;
+      notice.textContent='';
+      try{rebuildPoints();}catch(error){reportError('Не удалось прочитать изображение. Попробуй другой файл.');}
+    };
+    next.onerror=()=>{
+      if(revoke)URL.revokeObjectURL(url);
+      if(revision===imageRevision)notice.textContent='Не удалось открыть картинку. Выбери другой файл в панели.';
+    };
+    next.src=url;
+  }
+  function projectionBounds(scale,angle,roll,pitch){
+    const rayLength=settings.renderStyle==='rays'?settings.rayLength:0;
+    const key=[scale,settings.depth,settings.cloudThickness,settings.sphere,form,angle,pitch,roll,settings.renderStyle,rayLength].join(',');
+    if(projectionCache?.key===key)return projectionCache;
+    const cy=Math.cos(angle),sy=Math.sin(angle),cx=Math.cos(pitch),sx=Math.sin(pitch);
+    const sphereMix=settings.sphere/100*form;
+    const cr=Math.cos(roll),sr=Math.sin(roll);
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+    for(let i=0;i<boundSamples.length;i+=4){
+      const px=boundSamples[i],py=boundSamples[i+1],depth=boundSamples[i+2],volume=boundSamples[i+3];
+      const longitude=px*1.9,latitude=py*1.5,radius=scale*.42;
+      const x=px*scale*(1-sphereMix)+Math.sin(longitude)*Math.cos(latitude)*radius*sphereMix;
+      const y=py*scale*(1-sphereMix)+Math.sin(latitude)*radius*sphereMix;
+      const z=(depth*settings.depth+volume*settings.cloudThickness)*form*(1-sphereMix)+
+        (Math.cos(longitude)*Math.cos(latitude)*radius+depth*settings.depth*.3+volume*settings.cloudThickness)*sphereMix;
+      for(let endpoint=0;endpoint<(settings.renderStyle==='rays'?2:1);endpoint++){
+        const rayZ=z+rayLength*endpoint;
+        const rotatedX=x*cy+rayZ*sy,rotatedZ=-x*sy+rayZ*cy;
+        const rotatedY=y*cx-rotatedZ*sx,finalZ=y*sx+rotatedZ*cx;
+        const perspective=1100/Math.max(380,1100-finalZ);
+        const screenX=(rotatedX*cr+rotatedY*sr)*perspective;
+        const screenY=(-rotatedX*sr+rotatedY*cr)*perspective;
+        left=Math.min(left,screenX);right=Math.max(right,screenX);
+        top=Math.min(top,screenY);bottom=Math.max(bottom,screenY);
+      }
+    }
+    const extent=Math.max(right-left,bottom-top);
+    projectionCache={key,x:(left+right)/2||0,y:(top+bottom)/2||0,extent:Number.isFinite(extent)&&extent>0?extent:scale};
+    return projectionCache;
+  }
+  function followMotion(motion,target,dt,duration){
+    if(!Number.isFinite(motion.value)||duration===0||reducedMotion.matches){
+      motion.value=target;motion.velocity=0;
+      return target;
+    }
+    // Критическое затухание сохраняет скорость при смене цели.
+    // Повторные движения указателя не начинают разгон заново.
+    const omega=4.74/duration,decay=Math.exp(-omega*dt);
+    const offset=motion.value-target;
+    const impulse=(motion.velocity+omega*offset)*dt;
+    motion.value=target+(offset+impulse)*decay;
+    motion.velocity=(motion.velocity-omega*impulse)*decay;
+    if(Math.abs(motion.value-target)<.0001&&Math.abs(motion.velocity)<.0001){
+      motion.value=target;motion.velocity=0;
+    }
+    return motion.value;
+  }
+  function advanceAudioFrame(state,dt){
+    const progress=state.duration>0?Math.max(0,Math.min(1,state.elapsed/state.duration)):0;
+    const progressAngle=progress*Math.PI*2*settings.turns;
+    if(rotationTrack!==state.selectedIndex){
+      if(rotationTrack!==null)rotationOffset=rotationMotion.value-progressAngle;
+      rotationTrack=state.selectedIndex;
+    }
+    // Музыкальная поза замирает на паузе. Явная перемотка остаётся доступна.
+    const followAudio=state.playing||pausedSeek;
+    const rotationTarget=rotationOffset+progressAngle;
+    const rotation=followAudio?followMotion(rotationMotion,rotationTarget,dt,settings.rotationLag/1000):rotationMotion.value;
+    const roll=reducedMotion.matches?0:rotation;
+    const tilt=reducedMotion.matches?0:settings.spin3D*Math.PI/180*form;
+    const yawTarget=Math.sin(roll*.67)*tilt,pitchTarget=Math.sin(roll*.43)*tilt*.7;
+    const yaw=followAudio?followMotion(audioPose.yaw,yawTarget,dt,.18):audioPose.yaw.value;
+    const pitch=followAudio?followMotion(audioPose.pitch,pitchTarget,dt,.18):audioPose.pitch.value;
+    const moving=followAudio&&(Math.abs(rotationTarget-rotation)>.0001||Math.abs(rotationMotion.velocity)>.0001||
+      Math.abs(yawTarget-yaw)>.0001||Math.abs(pitchTarget-pitch)>.0001||
+      Math.abs(audioPose.yaw.velocity)>.0001||Math.abs(audioPose.pitch.velocity)>.0001);
+    if(!state.playing&&pausedSeek&&!moving)pausedSeek=false;
+    if(reducedMotion.matches)currentBands.fill(0);
+    else if(state.playing&&!audio.seeking){
+      musicTime+=dt;
+      const bands=api.getAudioBands();
+      for(let i=0;i<currentBands.length;i++)
+        currentBands[i]+=(bands[i]-currentBands[i])*(1-Math.exp(-dt/(settings.smoothing/1000)));
+    }
+    return {roll,yaw,pitch,moving};
+  }
+  function render(now){
+    frame=0;
+    if(!gl||contextLost||!settings.imageVisible||document.hidden||failed)return;
+    const dt=Math.min(.05,lastTime?(now-lastTime)/1000:1/60);lastTime=now;
+    const rect=host.getBoundingClientRect();
+    width=Math.max(1,rect.width);height=Math.max(1,rect.height);pixelRatio=Math.min(2,devicePixelRatio||1);
+    const state=api.getState();
+    // Пауза останавливает музыку, но не схлопывает пространство картинки.
+    const targetForm=settings.mode==='flat'?0:1;
+    const follow=reducedMotion.matches||settings.transition===0?1:1-Math.exp(-dt/(settings.transition/3000));
+    form+=(targetForm-form)*follow;
+    if(Math.abs(targetForm-form)<.001)form=targetForm;
+    const audioFrame=advanceAudioFrame(state,dt),{roll}=audioFrame;
+    const geometry=api.getGeometry();
+    const ringTarget=settings.playerVisible?(geometry.rotation||0):0;
+    ringRotation+=(ringTarget-ringRotation)*(1-Math.exp(-dt/.22));
+    // Ручной поворот доступен независимо от воспроизведения.
+    const angleTarget=settings.yaw*Math.PI/180;
+    const pitchTarget=settings.pitch*Math.PI/180;
+    const yaw=followMotion(yawMotion,angleTarget,dt,.18);
+    const pitch=followMotion(pitchMotion,pitchTarget,dt,.18);
+    const parallaxActive=cursor.inside&&!reducedMotion.matches;
+    const parallaxRange=settings.parallax*Math.PI/180*form;
+    const pointerUnitX=Math.max(-1,Math.min(1,(cursor.clientX-rect.left-width/2)/(Math.min(width,height)/2)));
+    const pointerUnitY=Math.max(-1,Math.min(1,(cursor.clientY-rect.top-height/2)/(Math.min(width,height)/2)));
+    const parallaxYawTarget=parallaxActive?pointerUnitX*parallaxRange:0;
+    const parallaxPitchTarget=parallaxActive?-pointerUnitY*parallaxRange*.7:0;
+    const parallaxYaw=followMotion(parallaxMotion.yaw,parallaxYawTarget,dt,settings.parallaxMs/1000);
+    const parallaxPitch=followMotion(parallaxMotion.pitch,parallaxPitchTarget,dt,settings.parallaxMs/1000);
+    const parallaxMoving=Math.abs(parallaxYawTarget-parallaxYaw)>.0001||Math.abs(parallaxPitchTarget-parallaxPitch)>.0001||
+      Math.abs(parallaxMotion.yaw.velocity)>.0001||Math.abs(parallaxMotion.pitch.velocity)>.0001;
+    const pointerTarget=cursor.inside&&settings.cursorStrength>0&&settings.cursorRadius>0&&!reducedMotion.matches?1:0;
+    const pointerMix=followMotion(cursorMotion.influence,pointerTarget,dt,pointerTarget ? .12 : settings.cursorReturn/1000);
+    const pointerXTarget=cursor.clientX-rect.left-width/2;
+    const pointerYTarget=height/2-(cursor.clientY-rect.top);
+    const pointerX=followMotion(cursorMotion.x,pointerXTarget,dt,.08);
+    const pointerY=followMotion(cursorMotion.y,pointerYTarget,dt,.08);
+    const pointerMoving=Math.abs(pointerTarget-pointerMix)>.001||Math.abs(cursorMotion.influence.velocity)>.001||
+      pointerMix>.001&&(Math.abs(pointerXTarget-pointerX)>.1||Math.abs(pointerYTarget-pointerY)>.1||
+        Math.abs(cursorMotion.x.velocity)>.1||Math.abs(cursorMotion.y.velocity)>.1);
+    const physicalWidth=Math.round(width*pixelRatio),physicalHeight=Math.round(height*pixelRatio);
+    if(canvas.width!==physicalWidth||canvas.height!==physicalHeight){canvas.width=physicalWidth;canvas.height=physicalHeight;}
+    const outerRadius=geometry.bands?.at(-1)?.outer;
+    const diameter=outerRadius?outerRadius*2*(geometry.fitScale||1):Math.min(width,height);
+    const scale=diameter/Math.max(1,1/aspect);
+    const baseAngle=yaw+audioFrame.yaw+ringRotation*.18,basePitch=pitch+audioFrame.pitch;
+    const angle=baseAngle+parallaxYaw,viewPitch=basePitch+parallaxPitch;
+    // Параллакс не меняет масштаб подгонки: ближние и дальние слои смещаются относительно друг друга.
+    const bounds=projectionBounds(scale,baseAngle,roll,basePitch);
+    const fitTarget=diameter/bounds.extent*settings.scale/100;
+    const framingDuration=Math.min(.3,settings.rotationLag/1000);
+    const fit=followMotion(framing.fit,fitTarget,dt,framingDuration);
+    const originX=followMotion(framing.x,bounds.x,dt,framingDuration);
+    const originY=followMotion(framing.y,bounds.y,dt,framingDuration);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    for(const [name,size,offset] of [['position',3,0],['color',3,12],['band',1,24],['endpoint',1,28],['opacity',1,32],['volume',1,36]]){
+      gl.enableVertexAttribArray(locations[name]);
+      gl.vertexAttribPointer(locations[name],size,gl.FLOAT,false,40,offset);
+    }
+    gl.uniform2f(locations.view,width,height);
+    gl.uniform2f(locations.angles,angle,viewPitch);
+    gl.uniform2f(locations.origin,originX,originY);
+    gl.uniform2f(locations.pointer,pointerX,pointerY);
+    for(const [key,value] of Object.entries({
+      scale,fit,roll,depth:settings.depth,thickness:settings.cloudThickness,form,sphere:settings.sphere/100,time:musicTime,
+      sound:settings.sound,size:settings.pointSize,ratio:pixelRatio,
+      rays:settings.renderStyle==='rays'?1:0,rayLength:settings.rayLength,particleGlow:settings.particleGlow/100,
+      pointerStrength:settings.cursorStrength,pointerRadius:settings.cursorRadius,pointerMix
+    }))gl.uniform1f(locations[key],value);
+    gl.uniform1fv(locations.bands,colorAudioBands(currentBands));
+    gl.drawArrays(settings.renderStyle==='rays'?gl.LINES:gl.POINTS,0,vertexCount);
+    const moving=Math.abs(targetForm-form)>.001||Math.abs(angleTarget-yaw)>.001||
+      Math.abs(pitchTarget-pitch)>.001||Math.abs(ringTarget-ringRotation)>.001||
+      Math.abs(yawMotion.velocity)>.0001||Math.abs(pitchMotion.velocity)>.0001||
+      Math.abs(fitTarget-fit)>.0001||Math.abs(framing.fit.velocity)>.0001||
+      Math.abs(bounds.x-originX)>.0001||Math.abs(framing.x.velocity)>.0001||
+      Math.abs(bounds.y-originY)>.0001||Math.abs(framing.y.velocity)>.0001;
+    if(state.playing||audioFrame.moving||moving||pointerMoving||parallaxMoving)requestFrame();
+    else lastTime=0;
+  }
+  function clearCursor(){
+    if(!cursor.inside)return;
+    cursor.inside=false;requestFrame();
+  }
+  // Слушаем всё поле, включая прозрачные зоны управления поверх картинки.
+  host.addEventListener('pointermove',event=>{
+    if(event.pointerType==='touch'||!settings.imageVisible){clearCursor();return;}
+    const rect=host.getBoundingClientRect();
+    if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom){
+      clearCursor();return;
+    }
+    if(!cursor.inside){
+      cursorMotion.x.value=event.clientX-rect.left-rect.width/2;cursorMotion.x.velocity=0;
+      cursorMotion.y.value=rect.height/2-(event.clientY-rect.top);cursorMotion.y.velocity=0;
+    }
+    cursor.clientX=event.clientX;cursor.clientY=event.clientY;cursor.inside=true;requestFrame();
+  },{capture:true,passive:true});
+  host.addEventListener('pointerleave',clearCursor);
+  document.addEventListener('pointermove',event=>{
+    if(!host.contains(event.target))clearCursor();
+  },{capture:true,passive:true});
+  host.addEventListener('pointercancel',clearCursor);
+  window.addEventListener('blur',clearCursor);
+  canvas.addEventListener('pointerdown',event=>{
+    if(event.button!==0||event.isPrimary===false||settings.playerVisible)return;
+    event.preventDefault();
+    pointerDrag={id:event.pointerId,x:event.clientX,y:event.clientY,yaw:settings.yaw,pitch:settings.pitch};
+    dragMoved=false;canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove',event=>{
+    if(!pointerDrag||pointerDrag.id!==event.pointerId)return;
+    if(settings.playerVisible){finishDrag(event);return;}
+    const dx=event.clientX-pointerDrag.x,dy=event.clientY-pointerDrag.y;
+    if(!dragMoved&&Math.hypot(dx,dy)>4){dragMoved=true;clearResetUndo();}
+    settings.yaw=Math.max(-180,Math.min(180,pointerDrag.yaw+dx*.18));
+    settings.pitch=Math.max(-70,Math.min(70,pointerDrag.pitch+dy*.18));
+    imagePanel?.obnovit();requestFrame();
+  });
+  function finishDrag(event){
+    if(!pointerDrag||pointerDrag.id!==event.pointerId)return;
+    pointerDrag=null;
+    if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);
+    if(dragMoved)save();
+  }
+  canvas.addEventListener('pointerup',finishDrag);
+  canvas.addEventListener('pointercancel',finishDrag);
+  canvas.addEventListener('lostpointercapture',()=>{pointerDrag=null;});
+  window.addEventListener('blur',()=>{pointerDrag=null;});
+  canvas.addEventListener('wheel',event=>{
+    if(settings.playerVisible||!settings.imageVisible||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    const delta=(event.deltaY||event.deltaX)*(event.deltaMode===1?16:event.deltaMode===2?canvas.clientHeight:1);
+    if(!Number.isFinite(delta)||delta===0)return;
+    event.preventDefault();event.stopPropagation();
+    const limits=fields.find(field=>field[0]==='scale')[3];
+    const factor=Math.exp(-Math.max(-240,Math.min(240,delta))*.0015);
+    settings.scale=Math.round(Math.max(limits.ot0,Math.min(limits.do,settings.scale*factor))*10)/10;
+    imagePanel?.obnovit();updateSetting('scale');
+  },{passive:false});
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();contextLost=true;
+    if(frame)cancelAnimationFrame(frame);frame=0;
+    notice.textContent='Восстанавливаю изображение…';
+  });
+  canvas.addEventListener('webglcontextrestored',()=>{
+    contextLost=false;
+    try{initialize();rebuildPoints();notice.textContent='';}catch(error){reportError(error.message);}
+  });
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)clearCursor();
+    if(document.hidden&&frame){cancelAnimationFrame(frame);frame=0;}
+    lastTime=0;requestFrame();
+  });
+  reducedMotion.addEventListener('change',requestFrame);
+  const resizeObserver=new ResizeObserver(requestFrame);
+  resizeObserver.observe(host);
+  resizeObserver.observe(document.getElementById('scene'));
+  api.subscribe(state=>{
+    if(state.audioError)notice.textContent=state.audioError;
+    requestFrame();
+  });
+  for(const event of ['timeupdate','seeking','seeked','loadedmetadata'])
+    audio.addEventListener(event,requestFrame);
+  audio.addEventListener('seeking',()=>{pausedSeek=true;requestFrame();});
+  audio.addEventListener('pause',()=>{
+    pausedSeek=false;rotationMotion.velocity=0;
+    audioPose.yaw.velocity=0;audioPose.pitch.velocity=0;requestFrame();
+  });
+
+  function attachPanel(playerPanel){
+    const oldGears=new Set(document.querySelectorAll('.st-gear'));
+    const rotationStart=fields.findIndex(field=>field[0]==='turns');
+    const cursorStart=fields.findIndex(field=>field[0]==='cursorStrength');
+    const soundStart=fields.findIndex(field=>field[0]==='sound');
+    const colorStart=fields.findIndex(field=>field[0]==='musicRedBand');
+    imagePanel=StendPanel.build({
+      storageKey:STORAGE_KEY,params:settings,defaults:resetDefaults,
+      zakon:[
+        ['h','Слои'],...fields.slice(0,2),
+        ['h','Картинка'],...fields.slice(2,rotationStart),
+        ['h','Вращение'],...fields.slice(rotationStart,cursorStart),
+        ['h','Курсор'],...fields.slice(cursorStart,soundStart),
+        ['h','Реакция на музыку'],...fields.slice(soundStart,colorStart),
+        ['h','Музыка → цвет'],...fields.slice(colorStart)
+      ],
+      desc:{
+        opacity:'Непрозрачность всей картинки. 0% — невидимая, 100% — полностью видимая.',
+        cursorStrength:'Насколько далеко точки расступаются от курсора, в экранных пикселях. Ноль отключает эффект.',
+        cursorRadius:'Радиус области отталкивания вокруг курсора, в экранных пикселях.',
+        cursorReturn:'Время плавного возврата точек после ухода курсора, в миллисекундах. Ноль возвращает их сразу.',
+        cornerRadius:'Радиус скругления углов в процентах от короткой стороны картинки. Маска действует и на точки, и на лучи.',
+        edgeSoftness:'Ширина плавного затухания по краю картинки в процентах от её короткой стороны.',
+        renderStyle:'Те же цветные элементы можно показывать точками или лучами. Лучи выходят из точек в глубину и вращаются вместе с картинкой.',
+        rayLength:'Длина лучей в пространстве, в пикселях до поворота и масштабирования. Конец каждого луча плавно затухает.',
+        scale:'100% — длинная сторона видимого объёма равна внешнему диаметру плеера с учётом глубины и поворота. Когда плеер скрыт, колесо приближает и отдаляет картинку.',
+        mode:'По музыке: объём реагирует на звук. На паузе текущая деформация и музыкальное вращение замирают. С первого кадра картинка уже объёмная. «Плоскость» отключает глубину и толщину облака.',
+        depth:'Разнос цветовых слоёв в глубину, в пикселях. Тёплые цвета ближе, холодные дальше. Работает и на паузе; «Плоскость» отключает глубину.',
+        cloudThickness:'Толщина облака частиц вокруг цветовых слоёв, в пикселях. Частицы одного цвета находятся на разном расстоянии от камеры.',
+        parallax:'Небольшой поворот объёма за курсором, в градусах. Ближние и дальние частицы смещаются по-разному. Ноль отключает эффект.',
+        parallaxMs:'Время плавного поворота и возврата при движении курсора, в миллисекундах.',
+        density:'Число частиц по ширине картинки. Меньше частиц — больше воздуха между ними; больше — подробнее изображение.',
+        pointSize:'Средний диаметр яркого ядра частицы в пикселях до перспективы. Размеры немного различаются, чтобы частицы выглядели естественнее.',
+        particleGlow:'Мягкий ореол вокруг круглых частиц. Ноль оставляет только яркое ядро. На лучи не влияет.',
+        sound:'Общий размах реакции картинки на звук. Частоты и сила каждого цвета задаются в разделе «Музыка → цвет».',
+        ...Object.fromEntries(COLOR_LINKS.flatMap(([key,label])=>[
+          [key+'Band',label+': какие частоты управляют движением и яркостью частиц. Можно выбрать весь звук или отключить реакцию.'],
+          [key+'Gain',label+': сила реакции на выбранные частоты. 100% — обычная, 0% — без музыкального движения. Общая «Сила звука» продолжает действовать.']
+        ])),
+        smoothing:'Время сглаживания реакции на звук в миллисекундах.',
+        transition:'Время перехода между плоской картинкой и объёмом в миллисекундах.',
+        turns:'Сколько полных оборотов по часовой стрелке делает картинка за один трек. Положение связано с прогрессом музыки.',
+        spin3D:'Размах плавных поворотов по двум пространственным осям, в градусах. Ноль оставляет вращение по часовой стрелке.',
+        rotationLag:'Время плавного приближения к новой позиции после перемотки, в миллисекундах. Ноль связывает изображение с прогрессом напрямую.'
+      },
+      onChange(key){
+        if(key==='__reset'||key==='__vozvrat'){clearResetUndo();rebuildPoints();applyVisibility();save();requestFrame();}
+        else updateSetting(key);
+      }
+    });
+    imagePanel.panel.classList.add('player-kreator-compact','image-kreator-panel');
+    imagePanel.vyhod();
+    const search=imagePanel.panel.querySelector('.st-poisk');
+    if(search){search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));}
+    imagePanel.telo.querySelectorAll('.st-sec[aria-expanded="false"]').forEach(heading=>heading.click());
+    imagePanel.telo.querySelectorAll(':scope > .card').forEach(card=>{
+      if(!Array.from(card.querySelectorAll('.row[data-k]')).some(row=>Object.hasOwn(DEFAULTS,row.dataset.k))){
+        card.classList.add('player-panel-extra');
+        card.previousElementSibling?.classList.add('player-panel-extra');
+      }
+    });
+    const title=document.createElement('p');title.className='image-panel-heading';title.textContent='Изображение';
+    const note=document.createElement('p');note.className='image-panel-note';
+    note.textContent='Когда плеер скрыт, перетаскивание вращает картинку, колесо меняет её размер. Глубина и объём доступны и на паузе.';
+    const upload=document.createElement('label');upload.className='image-panel-file';upload.textContent='Своя картинка';
+    const input=document.createElement('input');input.type='file';input.accept='image/*';
+    input.addEventListener('change',()=>{
+      const file=input.files?.[0];
+      if(file)loadImage(URL.createObjectURL(file),true);
+    });
+    const saveControls=document.createElement('div');saveControls.className='image-panel-save';
+    const saveButton=document.createElement('button');
+    saveButton.type='button';saveButton.className='st-reset player-panel-action';
+    saveButton.textContent='Сохранить настройки';
+    saveButton.title='Сохранить текущие значения как умолчания в файле локального стенда.';
+    resetButton=document.createElement('button');
+    resetButton.type='button';resetButton.className='st-reset player-panel-action';
+    resetButton.textContent='Сбросить настройки';
+    resetButton.title='Вернуть настройки картинки из файла стенда. Сброс можно отменить в течение 6 секунд.';
+    saveStatus=document.createElement('p');saveStatus.className='player-reference-status';saveStatus.setAttribute('role','status');
+    saveButton.addEventListener('click',async()=>{
+      clearResetUndo();
+      const snapshot={...settings},stored=save();
+      if(location.protocol!=='http:'||!['127.0.0.1','localhost'].includes(location.hostname)){
+        saveStatus.textContent=stored?'Настройки сохранены в этом браузере. Сохранение в файл доступно в локальном стенде.':
+          'Не удалось сохранить настройки. Хранилище браузера недоступно.';
+        return;
+      }
+      saveButton.disabled=true;saveButton.textContent='Сохраняю…';saveButton.setAttribute('aria-busy','true');
+      saveStatus.textContent='Сохраняю настройки в файл стенда…';
+      const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
+      try{
+        const response=await fetch('/__stand/image-defaults',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({settings:snapshot}),signal:controller.signal
+        });
+        const result=await response.json();
+        if(!response.ok||!result.ok)throw new Error(result.error||'Не удалось записать файл.');
+        Object.assign(resetDefaults,result.defaults);imagePanel.obnovit();
+        saveStatus.textContent=stored?'Настройки сохранены в файле стенда и в этом браузере.':
+          'Настройки сохранены в файле стенда. В браузере сохранить не удалось.';
+      }catch{
+        saveStatus.textContent=stored?'В браузере сохранено. Не удалось подтвердить сохранение в файле стенда.':
+          'Не удалось сохранить настройки. Проверь локальный сервер стенда.';
+      }finally{
+        clearTimeout(timeout);saveButton.disabled=false;saveButton.textContent='Сохранить настройки';saveButton.removeAttribute('aria-busy');
+      }
+    });
+    resetButton.addEventListener('click',()=>{
+      const undo=resetSnapshot!==null;
+      if(undo){
+        Object.assign(settings,resetSnapshot);clearResetUndo();
+      }else{
+        resetSnapshot={...settings};Object.assign(settings,resetDefaults);
+        resetButton.textContent='Отменить сброс';
+        resetTimer=setTimeout(clearResetUndo,6000);
+      }
+      clearCursor();rebuildPoints();applyVisibility();imagePanel.obnovit();
+      const stored=save();requestFrame();
+      saveStatus.textContent=undo?'Сброс отменён.':'Настройки картинки сброшены к значениям из файла стенда.';
+      if(!stored)saveStatus.textContent+=' Не удалось сохранить их в браузере.';
+    });
+    saveControls.append(saveButton,resetButton,saveStatus);
+    upload.append(input);imagePanel.telo.prepend(title,note,saveControls,upload);
+    let selectedPanel='image';
+    const panels={image:imagePanel,player:playerPanel};
+    const tabs=[];
+    function showPanel(name){
+      selectedPanel=name;
+      for(const [key,panel] of Object.entries(panels))panel.pokazat(key===name);
+      tabs.forEach(({button,key})=>button.setAttribute('aria-pressed',String(key===name)));
+    }
+    for(const panel of Object.values(panels)){
+      const nav=document.createElement('nav');nav.className='image-panel-tabs';nav.setAttribute('aria-label','Настройки слоя');
+      for(const [key,label] of [['image','Картинка'],['player','Плеер']]){
+        const button=document.createElement('button');button.type='button';button.textContent=label;
+        button.addEventListener('click',()=>showPanel(key));nav.append(button);tabs.push({button,key});
+      }
+      panel.panel.prepend(nav);
+    }
+    const imageGear=Array.from(document.querySelectorAll('.st-gear')).find(gear=>!oldGears.has(gear));
+    if(imageGear)imageGear.style.display='none';
+    function syncGears(){
+      const open=!panels[selectedPanel].panel.hidden;
+      for(const gear of oldGears){
+        gear.setAttribute('aria-expanded',String(open));
+        gear.setAttribute('aria-label',open?'закрыть панель':'настройки');
+        gear.title=open?'закрыть панель':'настройки';
+      }
+    }
+    for(const panel of Object.values(panels))
+      new MutationObserver(syncGears).observe(panel.panel,{attributes:true,attributeFilter:['hidden']});
+    for(const gear of oldGears){
+      gear.addEventListener('click',event=>{
+        event.preventDefault();event.stopImmediatePropagation();
+        const panel=panels[selectedPanel];
+        panel.pokazat(panel.panel.hidden);
+      },true);
+    }
+    showPanel('image');
+    // На опубликованном стенде обе панели закрыты до нажатия на настройки.
+    if(!['localhost','127.0.0.1',''].includes(location.hostname)&&!new URLSearchParams(location.search).has('panel')){
+      for(const panel of Object.values(panels))panel.pokazat(false);
+    }
+    applyVisibility();requestFrame();
+  }
+  window.ImageStand={settings,defaults:resetDefaults,attachPanel,loadImage};
+  applyVisibility();
+  try{initialize();loadImage('./assets/eclipse-figma-58-9754.png');}catch(error){reportError(error.message);}
+})();
+</script>
 <script>
 (async () => {
   'use strict';
@@ -1951,6 +2811,7 @@ loadFonts().catch(()=>{});
   // На опубликованном стенде панель открывается кнопкой или через ?panel.
   const localPreview=['localhost','127.0.0.1',''].includes(location.hostname);
   panel.pokazat(localPreview||new URLSearchParams(location.search).has('panel'));
+  window.ImageStand?.attachPanel(panel);
 })();
 </script>
 </body>
