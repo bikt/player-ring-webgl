@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
 ЗАКОН СТЕНДА
-Локальная проба изображения: цвет задаёт глубину точек; частоты музыки двигают соответствующие цвета.
+Цвет задаёт глубину точек; лучики растут в обе стороны от закреплённых точек и затухают на обоих концах.
 Картинка и плеер включаются независимо. Параметры картинки живут в отдельной панели.
 Точки расступаются от курсора и плавно возвращаются; сила, радиус и возврат задаются в панели.
 Когда плеер скрыт, драг вращает картинку даже на паузе, колесо плавно меняет её размер.
@@ -1755,47 +1755,49 @@ loadFonts().catch(()=>{});
     "imageVisible": true,
     "playerVisible": true,
     "mode": "audio",
-    "renderStyle": "rays",
-    "rayLength": 80,
-    "scale": 104.9,
-    "opacity": 60,
-    "cornerRadius": 50,
+    "pointRayLength": 300,
+    "rayBrightness": 500,
+    "rayWidth": 1.9,
+    "scale": 312,
+    "opacity": 70,
+    "cornerRadius": 0,
     "edgeSoftness": 30,
-    "depth": 560,
+    "depth": 140,
     "cloudThickness": 0,
-    "density": 300,
-    "pointSize": 1.4,
+    "density": 200,
+    "pointSize": 1.5,
     "particleGlow": 35,
     "sphere": 0,
-    "yaw": 6,
-    "pitch": -28,
-    "turns": 2,
-    "spin3D": 41,
+    "yaw": 75,
+    "pitch": -4,
+    "turns": 1,
+    "spin3D": 4,
     "rotationLag": 900,
-    "parallax": 12,
+    "parallax": 3,
     "parallaxMs": 350,
     "cursorStrength": 108,
     "cursorRadius": 470,
     "cursorReturn": 400,
-    "sound": 230,
-    "smoothing": 960,
-    "transition": 800,
+    "sound": 45,
+    "pointAttackMs": 20,
+    "pointReleaseMs": 50,
+    "transition": 425,
     "musicRedBand": "0",
-    "musicRedGain": 25,
+    "musicRedGain": 20,
     "musicOrangeBand": "0",
-    "musicOrangeGain": 100,
+    "musicOrangeGain": 15,
     "musicYellowBand": "1",
-    "musicYellowGain": 100,
+    "musicYellowGain": 20,
     "musicGreenBand": "3",
-    "musicGreenGain": 100,
+    "musicGreenGain": 40,
     "musicCyanBand": "5",
-    "musicCyanGain": 175,
+    "musicCyanGain": 230,
     "musicBlueBand": "6",
-    "musicBlueGain": 195,
+    "musicBlueGain": 230,
     "musicVioletBand": "7",
-    "musicVioletGain": 100,
+    "musicVioletGain": 60,
     "musicNeutralBand": "0",
-    "musicNeutralGain": 160
+    "musicNeutralGain": 50
   });
   const STORAGE_KEY='player-color-depth-image-v1';
   const resetDefaults={...DEFAULTS};
@@ -1812,7 +1814,6 @@ loadFonts().catch(()=>{});
     ['imageVisible','Картинка','двоичное',{podpisi:['Показать картинку','Скрыть картинку']}],
     ['playerVisible','Плеер','двоичное',{podpisi:['Показать плеер','Скрыть плеер']}],
     ['mode','Режим','выбор',{organ:'select',iz:[['audio','По музыке'],['flat','Плоскость'],['volume','Объём']]}],
-    ['renderStyle','Элементы','выбор',{iz:[['points','Точки'],['rays','Лучи']]}],
     ['scale','Размер','сила',{ot0:20,do:400,shag:.1}],
     ['opacity','Непрозрачность','сила',{ot0:0,do:100,shag:1}],
     ['cornerRadius','Скругление углов','сила',{ot0:0,do:50,shag:1}],
@@ -1822,7 +1823,9 @@ loadFonts().catch(()=>{});
     ['density','Частиц по ширине','счёт',{ot0:80,do:640,shag:10}],
     ['pointSize','Размер частиц','длина',{ot0:.5,do:8,shag:.1}],
     ['particleGlow','Свечение частиц','сила',{ot0:0,do:100,shag:5}],
-    ['rayLength','Длина лучей','длина',{ot0:0,do:400,shag:2}],
+    ['pointRayLength','Длина лучиков из точек','длина',{ot0:0,do:600,shag:5}],
+    ['rayBrightness','Яркость лучей','сила',{ot0:0,do:500,shag:5}],
+    ['rayWidth','Толщина лучей','длина',{ot0:0,do:12,shag:.1}],
     ['sphere','Сворачивание в шар','сила',{ot0:0,do:100,shag:1}],
     ['yaw','Поворот','угол',{organ:'слайдер',ot0:-180,do:180,shag:1}],
     ['pitch','Наклон','угол',{organ:'слайдер',ot0:-70,do:70,shag:1}],
@@ -1835,7 +1838,8 @@ loadFonts().catch(()=>{});
     ['cursorRadius','Радиус действия','длина',{ot0:0,do:600,shag:5}],
     ['cursorReturn','Возврат точек','порог времени',{ot0:0,do:2000,shag:25}],
     ['sound','Сила звука','сила',{ot0:0,do:300,shag:5}],
-    ['smoothing','Сглаживание звука','порог времени',{ot0:30,do:1200,shag:10}],
+    ['pointAttackMs','Время вытягивания','порог времени',{ot0:0,do:2000,shag:10}],
+    ['pointReleaseMs','Время возврата','порог времени',{ot0:0,do:4000,shag:10}],
     ['transition','Переход формы','порог времени',{ot0:0,do:2400,shag:25}],
     ...COLOR_LINKS.flatMap(([key,label])=>[
       [key+'Band',label+' — частоты','выбор',{organ:'select',iz:AUDIO_BAND_OPTIONS}],
@@ -1851,6 +1855,11 @@ loadFonts().catch(()=>{});
   try{
     const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
     for(const key of Object.keys(DEFAULTS))if(validValue(key,saved?.[key]))settings[key]=saved[key];
+    // Прежнюю общую длительность делим, сохраняя выбранный темп движения.
+    if(Number.isFinite(saved?.smoothing)){
+      if(!validValue('pointAttackMs',saved.pointAttackMs))settings.pointAttackMs=Math.max(0,Math.min(2000,Math.round(saved.smoothing*.32/10)*10));
+      if(!validValue('pointReleaseMs',saved.pointReleaseMs))settings.pointReleaseMs=Math.max(0,Math.min(4000,Math.round(saved.smoothing*.68/10)*10));
+    }
   }catch{}
   const style=document.createElement('style');
   style.textContent=`
@@ -1879,11 +1888,16 @@ loadFonts().catch(()=>{});
   const audio=document.getElementById('audio');
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   let image=new Image(),imageRevision=0,aspect=1.5;
-  let gl=null,program=null,buffer=null,locations=null,vertexCount=0;
+  let gl=null,program=null,buffer=null,cornerBuffer=null,instancing=null,locations=null,vertexCount=0;
+  const QUAD_CORNERS=new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]);
   let frame=0,lastTime=0,form=settings.mode==='flat'?0:1,pointerDrag=null;
   let width=1,height=1,pixelRatio=1;
   let boundSamples=[],projectionCache=null;
   let currentBands=new Float32Array(8),ringRotation=0;
+  const bandResponse={
+    filtered:new Float32Array(8),
+    motions:Array.from({length:8},()=>({value:0,velocity:0}))
+  };
   let rotationOffset=0,rotationTrack=null;
   let musicTime=0,pausedSeek=false;
   const rotationMotion={value:0,velocity:0};
@@ -1923,7 +1937,7 @@ loadFonts().catch(()=>{});
     canvas.style.opacity=settings.opacity/100;
     if(!settings.imageVisible)clearCursor();
     canvas.classList.toggle('is-image-interactive',!settings.playerVisible);
-    canvas.setAttribute('aria-label',settings.playerVisible?'Изображение из цветных точек или лучей.':
+    canvas.setAttribute('aria-label',settings.playerVisible?'Изображение из точек, вытягивающихся от музыки.':
       'Картинка. Перетаскивание вращает, колесо приближает и отдаляет.');
     document.body.classList.toggle('image-player-hidden',!settings.playerVisible);
     document.getElementById('scene').inert=!settings.playerVisible;
@@ -1934,7 +1948,7 @@ loadFonts().catch(()=>{});
   }
   function updateSetting(key){
     clearResetUndo();
-    if(['density','renderStyle','cornerRadius','edgeSoftness'].includes(key))rebuildPoints();
+    if(['density','cornerRadius','edgeSoftness'].includes(key))rebuildPoints();
     applyVisibility();
     save();
     if(saveStatus)saveStatus.textContent='';
@@ -1956,93 +1970,136 @@ loadFonts().catch(()=>{});
   function initialize(){
     gl=canvas.getContext('webgl',{alpha:false,antialias:false,premultipliedAlpha:false});
     if(!gl)throw new Error('WebGL недоступен. Включи аппаратное ускорение браузера.');
+    instancing=gl.getExtension('ANGLE_instanced_arrays');
     const vertex=createShader(gl.VERTEX_SHADER,`
       precision highp float;
       attribute vec3 a_position;
       attribute vec3 a_color;
       attribute float a_band;
-      attribute float a_endpoint;
       attribute float a_opacity;
       attribute float a_volume;
+      attribute vec2 a_corner;
       uniform vec2 u_view;
       uniform vec2 u_angles,u_origin;
       uniform vec2 u_pointer;
       uniform float u_pointerStrength,u_pointerRadius,u_pointerMix;
-      uniform float u_scale,u_depth,u_thickness,u_form,u_sphere,u_time,u_sound,u_size,u_ratio,u_fit,u_roll;
+      uniform float u_scale,u_depth,u_thickness,u_form,u_sphere,u_time,u_sound,u_size,u_fit,u_roll;
       uniform float u_bands[8];
-      uniform mediump float u_rays;
-      uniform float u_rayLength;
+      uniform float u_pointRayLength;
+      uniform mediump float u_rayWidth;
       varying vec3 v_color;
-      varying float v_opacity,v_endpoint;
+      varying float v_opacity;
+      varying float v_trailGain;
+      varying vec4 v_rayShape;
+      varying vec3 v_anchor;
+      varying vec2 v_local;
+      vec3 turnPoint(vec3 p){
+        float cy=cos(u_angles.x),sy=sin(u_angles.x),cx=cos(u_angles.y),sx=sin(u_angles.y);
+        p=vec3(p.x*cy+p.z*sy,p.y,-p.x*sy+p.z*cy);
+        return vec3(p.x,p.y*cx-p.z*sx,p.y*sx+p.z*cx);
+      }
+      float perspectiveAt(vec3 p){return 1100.0/max(380.0,1100.0-p.z);}
+      vec2 projectPoint(vec3 p){
+        vec2 xy=p.xy*perspectiveAt(p);
+        return (vec2(xy.x*cos(u_roll)+xy.y*sin(u_roll),-xy.x*sin(u_roll)+xy.y*cos(u_roll))-u_origin)*u_fit;
+      }
       void main(){
         float energy=0.0;
         for(int i=0;i<8;i++){if(abs(a_band-float(i))<0.5)energy=u_bands[i];}
         vec3 p=vec3(a_position.xy*u_scale,(a_position.z*u_depth+a_volume*u_thickness)*u_form);
-        float motion=energy*u_sound*u_form;
+        float response=energy*u_sound*0.01*u_form;
+        float drive=response/(1.0+response*0.35);
         float phase=a_position.x*7.0+a_position.y*5.0;
-        p.z+=motion*(0.6+0.4*sin(u_time*2.1+phase));
-        p.xy+=vec2(sin(phase+u_time),cos(phase-u_time*0.8))*motion*0.12;
+        // Музыка вытягивает частицы, не сдвигая их основания.
         float longitude=a_position.x*1.9;
         float latitude=a_position.y*1.5;
         vec3 sphere=vec3(sin(longitude)*cos(latitude),sin(latitude),cos(longitude)*cos(latitude))*u_scale*0.42;
-        sphere.z+=a_position.z*u_depth*0.3+a_volume*u_thickness+motion;
+        sphere.z+=a_position.z*u_depth*0.3+a_volume*u_thickness;
         p=mix(p,sphere,u_sphere*u_form);
-        p.z+=u_rays*u_rayLength*a_endpoint;
-        float cy=cos(u_angles.x),sy=sin(u_angles.x),cx=cos(u_angles.y),sx=sin(u_angles.y);
-        p=vec3(p.x*cy+p.z*sy,p.y,-p.x*sy+p.z*cy);
-        p=vec3(p.x,p.y*cx-p.z*sx,p.y*sx+p.z*cx);
-        float perspective=1100.0/max(380.0,1100.0-p.z);
-        vec2 projected=p.xy*perspective;
-        // Ось Y направлена вверх: такая матрица вращает картинку по часовой.
-        vec2 screen=vec2(projected.x*cos(u_roll)+projected.y*sin(u_roll),
-          -projected.x*sin(u_roll)+projected.y*cos(u_roll));
-        screen=(screen-u_origin)*u_fit;
+        // Точка закреплена между двумя симметричными концами в 3D.
+        float depthLength=u_pointRayLength*min(drive,2.0);
+        float innerDepth=u_depth+u_thickness*0.5+u_scale*0.25;
+        vec3 towardInside=vec3(0.0,0.0,-innerDepth)-p;
+        float insideDistance=max(0.001,length(towardInside));
+        float travel=min(depthLength*0.5,insideDistance*0.88);
+        vec3 offset=towardInside/insideDistance*travel;
+        vec3 base=turnPoint(p),start=turnPoint(p-offset),tip=turnPoint(p+offset);
+        float perspective=perspectiveAt(base),startPerspective=perspectiveAt(start),tipPerspective=perspectiveAt(tip);
+        vec2 anchorScreen=projectPoint(base),screen=projectPoint(start),end=projectPoint(tip);
         // Поле курсора считается после проекции: его радиус и сила — экранные пиксели.
         if(u_pointerMix>0.0&&u_pointerStrength>0.0&&u_pointerRadius>0.0){
-          vec2 away=screen-u_pointer;
+          vec2 away=anchorScreen-u_pointer;
           float cursorDistance=length(away);
           vec2 direction=cursorDistance>0.001?away/cursorDistance:vec2(cos(phase),sin(phase));
           float influence=1.0-smoothstep(0.0,u_pointerRadius,cursorDistance);
-          screen+=direction*u_pointerStrength*u_pointerMix*influence;
+          vec2 displacement=direction*u_pointerStrength*u_pointerMix*influence;
+          screen+=displacement;end+=displacement;anchorScreen+=displacement;
         }
-        gl_Position=vec4(screen/u_view*2.0,clamp(-p.z/1800.0,-0.95,0.95),1.0);
         float seed=fract(sin(dot(a_position.xy,vec2(127.1,311.7)))*43758.5453);
-        // Размер яркого ядра задаёт ручка; вокруг него остаётся место для ореола.
-        gl_PointSize=clamp(u_size*2.5*(0.75+0.5*seed)*u_ratio*perspective,1.0,64.0);
+        float diameter=u_size*(0.75+0.5*seed)*perspective;
+        float extension=length(end-screen);
+        vec2 direction=extension>0.0001?(end-screen)/extension:vec2(1.0,0.0);
+        float tipRatio=tipPerspective/perspective;
+        float tailMix=smoothstep(0.0,max(0.5,u_rayWidth*2.0),extension);
+        float tailLight=1.0-tailMix;
+        float tipRayDiameter=u_rayWidth*tipRatio*mix(1.0,0.3,tailMix);
+        float startRayDiameter=u_rayWidth*startPerspective/perspective*mix(1.0,0.3,tailMix);
+        // Полоска строится вокруг проекции отрезка, без предела размера точечного спрайта.
+        float padding=max(diameter,max(u_rayWidth,max(startRayDiameter,tipRayDiameter)))*1.5+1.0;
+        v_local=a_corner*vec2(extension*0.5+padding,padding);
+        vec2 vertex=(screen+end)*0.5+direction*v_local.x+vec2(-direction.y,direction.x)*v_local.y;
+        float along=extension>0.0001?clamp((v_local.x+extension*0.5)/extension,0.0,1.0):0.0;
+        gl_Position=vec4(vertex/u_view*2.0,clamp(-mix(start.z,tip.z,along)/1800.0,-0.95,0.95),1.0);
+        v_rayShape=vec4(diameter*0.5,tipRayDiameter*0.5,extension,tailLight);
+        vec2 relativeAnchor=anchorScreen-(screen+end)*0.5;
+        v_anchor=vec3(dot(relativeAnchor,direction),dot(relativeAnchor,vec2(-direction.y,direction.x)),startRayDiameter*0.5);
         float nearness=smoothstep(0.6,1.6,perspective);
-        v_color=a_color*mix(0.85+0.3*seed+energy*0.2,1.0,u_rays)*mix(0.65,1.15,nearness);
+        // Контраст луча не зависит от размера исходной точки или выбранной толщины.
+        v_trailGain=0.8/sqrt(1.0+extension*0.01);
+        v_color=a_color*(0.85+0.3*seed)*mix(0.65,1.15,nearness);
         v_opacity=clamp(max(max(a_color.r,a_color.g),a_color.b)*9.0,0.0,1.0)*a_opacity*mix(0.6,1.0,nearness);
-        v_endpoint=a_endpoint;
       }
     `);
     const fragment=createShader(gl.FRAGMENT_SHADER,`
       precision mediump float;
       varying vec3 v_color;
-      varying float v_opacity,v_endpoint;
-      uniform mediump float u_rays;
-      uniform float u_particleGlow;
+      varying float v_opacity;
+      varying float v_trailGain;
+      varying vec4 v_rayShape;
+      varying vec3 v_anchor;
+      varying vec2 v_local;
+      uniform float u_particleGlow,u_ratio;
+      uniform float u_rayBrightness;
+      uniform mediump float u_rayWidth;
       void main(){
-        if(u_rays>0.5){
-          float opacity=v_opacity*mix(0.55,0.025,v_endpoint);
-          gl_FragColor=vec4(v_color,opacity);
-          return;
-        }
-        float radius=length(gl_PointCoord-vec2(0.5))*2.0;
-        float core=1.0-smoothstep(0.26,0.46,radius);
-        float halo=exp(-radius*radius*5.0)*(1.0-smoothstep(0.8,1.0,radius));
-        float opacity=max(core,halo*u_particleGlow*0.45)*v_opacity;
-        if(opacity<0.005)discard;
-        gl_FragColor=vec4(v_color*(1.0+core*0.25),opacity);
+        bool beforeAnchor=v_local.x<v_anchor.x;
+        float halfLength=beforeAnchor?v_anchor.x+v_rayShape.z*0.5:v_rayShape.z*0.5-v_anchor.x;
+        float t=clamp(abs(v_local.x-v_anchor.x)/max(0.0001,halfLength),0.0,1.0);
+        float distance=length(vec2(max(abs(v_local.x)-v_rayShape.z*0.5,0.0),v_local.y));
+        float radius=max(0.1,mix(u_rayWidth*0.5,beforeAnchor?v_anchor.z:v_rayShape.y,t));
+        float aa=0.6/u_ratio;
+        float core=1.0-smoothstep(max(0.0,radius-aa),radius+aa,distance);
+        float anchorDistance=length(v_local-v_anchor.xy);
+        float anchorRadius=max(0.1,v_rayShape.x);
+        float anchorCore=1.0-smoothstep(max(0.0,anchorRadius-aa),anchorRadius+aa,anchorDistance);
+        float anchorHalo=exp(-anchorDistance*anchorDistance/max(0.01,anchorRadius*anchorRadius*3.0));
+        float anchor=max(anchorCore,anchorHalo*u_particleGlow*0.45);
+        float trail=u_rayWidth>0.0?min(1.0,core*mix(1.0,v_rayShape.w,t)*v_trailGain*u_rayBrightness):0.0;
+        float opacity=max(anchor,trail)*v_opacity;
+        if(opacity<0.001)discard;
+        gl_FragColor=vec4(v_color*(1.0+anchorCore*0.25),opacity);
       }
     `);
     program=gl.createProgram();
-    gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);
+    gl.attachShader(program,vertex);gl.attachShader(program,fragment);
+    gl.bindAttribLocation(program,0,'a_corner');gl.linkProgram(program);
     gl.deleteShader(vertex);gl.deleteShader(fragment);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
     buffer=gl.createBuffer();
+    cornerBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cornerBuffer);gl.bufferData(gl.ARRAY_BUFFER,QUAD_CORNERS,gl.STATIC_DRAW);
     locations={};
-    for(const name of ['position','color','band','endpoint','opacity','volume'])locations[name]=gl.getAttribLocation(program,'a_'+name);
-    for(const name of ['view','angles','origin','pointer','pointerStrength','pointerRadius','pointerMix','scale','depth','thickness','form','sphere','time','sound','size','ratio','fit','roll','rays','rayLength','particleGlow'])
+    for(const name of ['position','color','band','opacity','volume','corner'])locations[name]=gl.getAttribLocation(program,'a_'+name);
+    for(const name of ['view','angles','origin','pointer','pointerStrength','pointerRadius','pointerMix','scale','depth','thickness','form','sphere','time','sound','size','ratio','fit','roll','pointRayLength','particleGlow','rayBrightness','rayWidth'])
       locations[name]=gl.getUniformLocation(program,'u_'+name);
     locations.bands=gl.getUniformLocation(program,'u_bands[0]');
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -2067,6 +2124,25 @@ loadFonts().catch(()=>{});
       return energy*settings[key+'Gain']/100;
     });
   }
+  function updateBandResponse(input,dt){
+    // Длина следует текущему уровню своих частот, а не короткому пику нарастания.
+    // Новый уровень меняет цель движения, сохраняя длину и скорость лучика.
+    const step=Math.max(.001,Math.min(.05,dt));
+    const filterMix=1-Math.exp(-step/.075);
+    for(let i=0;i<currentBands.length;i++){
+      const level=Math.max(0,Math.min(1,Number.isFinite(input[i])?input[i]:0));
+      const previous=bandResponse.filtered[i];
+      const filtered=previous+(level-previous)*filterMix;
+      bandResponse.filtered[i]=filtered;
+      const target=Math.max(0,Math.min(1,(filtered-.025)/.975));
+      const motion=bandResponse.motions[i];
+      const duration=(target>motion.value?settings.pointAttackMs:settings.pointReleaseMs)/1000;
+      followMotion(motion,target,step,duration);
+      if(motion.value<0||motion.value>1){motion.value=Math.max(0,Math.min(1,motion.value));motion.velocity=0;}
+      if(target===0&&motion.value<.001&&Math.abs(motion.velocity)<.025){motion.value=0;motion.velocity=0;}
+      currentBands[i]=motion.value;
+    }
+  }
   function imageEdgeOpacity(x,y){
     // Скруглённая маска живёт в плоскости картинки и вращается вместе с ней.
     const halfWidth=.5,halfHeight=.5/aspect,shortSide=Math.min(1,1/aspect);
@@ -2088,7 +2164,6 @@ loadFonts().catch(()=>{});
     context.drawImage(image,0,0,columns,rows);
     const pixels=context.getImageData(0,0,columns,rows).data;
     const points=[];
-    const rays=settings.renderStyle==='rays';
     for(let y=0;y<rows;y++){
       for(let x=0;x<columns;x++){
         const i=(y*columns+x)*4;
@@ -2118,18 +2193,27 @@ loadFonts().catch(()=>{});
         if(opacity<.001)continue;
         const randomZ=Math.sin(x*419.2+y*371.9)*43758.5453;
         const volume=randomZ-Math.floor(randomZ)-.5;
-        points.push(px,py,depth,r,g,b,band,0,opacity,volume);
-        if(rays)points.push(px,py,depth,r,g,b,band,1,opacity,volume);
+        points.push(px,py,depth,r,g,b,band,opacity,volume);
       }
     }
-    vertexCount=points.length/10;
+    vertexCount=points.length/9;
     boundSamples=[];
-    const stride=Math.max(1,Math.floor(vertexCount/4096))*10;
-    for(let i=0;i<points.length;i+=stride)boundSamples.push(points[i],points[i+1],points[i+2],points[i+9]);
+    const stride=Math.max(1,Math.floor(vertexCount/4096))*9;
+    for(let i=0;i<points.length;i+=stride)boundSamples.push(points[i],points[i+1],points[i+2],points[i+8]);
     projectionCache=null;
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(points),gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER,instancing?new Float32Array(points):expandParticleQuads(points),gl.STATIC_DRAW);
     requestFrame();
+  }
+  function expandParticleQuads(points){
+    // Запасной путь для WebGL без аппаратного копирования геометрии.
+    const expanded=new Float32Array(points.length/9*6*11);
+    let offset=0;
+    for(let point=0;point<points.length;point+=9)for(let corner=0;corner<6;corner++){
+      for(let component=0;component<9;component++)expanded[offset++]=points[point+component];
+      expanded[offset++]=QUAD_CORNERS[corner*2];expanded[offset++]=QUAD_CORNERS[corner*2+1];
+    }
+    return expanded;
   }
   function loadImage(url,revoke=false){
     const revision=++imageRevision;
@@ -2148,8 +2232,7 @@ loadFonts().catch(()=>{});
     next.src=url;
   }
   function projectionBounds(scale,angle,roll,pitch){
-    const rayLength=settings.renderStyle==='rays'?settings.rayLength:0;
-    const key=[scale,settings.depth,settings.cloudThickness,settings.sphere,form,angle,pitch,roll,settings.renderStyle,rayLength].join(',');
+    const key=[scale,settings.depth,settings.cloudThickness,settings.sphere,form,angle,pitch,roll].join(',');
     if(projectionCache?.key===key)return projectionCache;
     const cy=Math.cos(angle),sy=Math.sin(angle),cx=Math.cos(pitch),sx=Math.sin(pitch);
     const sphereMix=settings.sphere/100*form;
@@ -2162,9 +2245,8 @@ loadFonts().catch(()=>{});
       const y=py*scale*(1-sphereMix)+Math.sin(latitude)*radius*sphereMix;
       const z=(depth*settings.depth+volume*settings.cloudThickness)*form*(1-sphereMix)+
         (Math.cos(longitude)*Math.cos(latitude)*radius+depth*settings.depth*.3+volume*settings.cloudThickness)*sphereMix;
-      for(let endpoint=0;endpoint<(settings.renderStyle==='rays'?2:1);endpoint++){
-        const rayZ=z+rayLength*endpoint;
-        const rotatedX=x*cy+rayZ*sy,rotatedZ=-x*sy+rayZ*cy;
+      {
+        const rotatedX=x*cy+z*sy,rotatedZ=-x*sy+z*cy;
         const rotatedY=y*cx-rotatedZ*sx,finalZ=y*sx+rotatedZ*cx;
         const perspective=1100/Math.max(380,1100-finalZ);
         const screenX=(rotatedX*cr+rotatedY*sr)*perspective;
@@ -2217,9 +2299,7 @@ loadFonts().catch(()=>{});
     if(reducedMotion.matches)currentBands.fill(0);
     else if(state.playing&&!audio.seeking){
       musicTime+=dt;
-      const bands=api.getAudioBands();
-      for(let i=0;i<currentBands.length;i++)
-        currentBands[i]+=(bands[i]-currentBands[i])*(1-Math.exp(-dt/(settings.smoothing/1000)));
+      updateBandResponse(api.getAudioBands(),dt);
     }
     return {roll,yaw,pitch,moving};
   }
@@ -2280,10 +2360,17 @@ loadFonts().catch(()=>{});
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-    for(const [name,size,offset] of [['position',3,0],['color',3,12],['band',1,24],['endpoint',1,28],['opacity',1,32],['volume',1,36]]){
+    const stride=instancing?36:44;
+    for(const [name,size,offset] of [['position',3,0],['color',3,12],['band',1,24],['opacity',1,28],['volume',1,32]]){
       gl.enableVertexAttribArray(locations[name]);
-      gl.vertexAttribPointer(locations[name],size,gl.FLOAT,false,40,offset);
+      gl.vertexAttribPointer(locations[name],size,gl.FLOAT,false,stride,offset);
+      if(instancing)instancing.vertexAttribDivisorANGLE(locations[name],1);
     }
+    gl.enableVertexAttribArray(locations.corner);
+    if(instancing){
+      gl.bindBuffer(gl.ARRAY_BUFFER,cornerBuffer);gl.vertexAttribPointer(locations.corner,2,gl.FLOAT,false,8,0);
+      instancing.vertexAttribDivisorANGLE(locations.corner,0);
+    }else gl.vertexAttribPointer(locations.corner,2,gl.FLOAT,false,44,36);
     gl.uniform2f(locations.view,width,height);
     gl.uniform2f(locations.angles,angle,viewPitch);
     gl.uniform2f(locations.origin,originX,originY);
@@ -2291,11 +2378,12 @@ loadFonts().catch(()=>{});
     for(const [key,value] of Object.entries({
       scale,fit,roll,depth:settings.depth,thickness:settings.cloudThickness,form,sphere:settings.sphere/100,time:musicTime,
       sound:settings.sound,size:settings.pointSize,ratio:pixelRatio,
-      rays:settings.renderStyle==='rays'?1:0,rayLength:settings.rayLength,particleGlow:settings.particleGlow/100,
+      pointRayLength:settings.pointRayLength,particleGlow:settings.particleGlow/100,rayBrightness:settings.rayBrightness/100,rayWidth:settings.rayWidth,
       pointerStrength:settings.cursorStrength,pointerRadius:settings.cursorRadius,pointerMix
     }))gl.uniform1f(locations[key],value);
     gl.uniform1fv(locations.bands,colorAudioBands(currentBands));
-    gl.drawArrays(settings.renderStyle==='rays'?gl.LINES:gl.POINTS,0,vertexCount);
+    if(instancing)instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,6,vertexCount);
+    else gl.drawArrays(gl.TRIANGLES,0,vertexCount*6);
     const moving=Math.abs(targetForm-form)>.001||Math.abs(angleTarget-yaw)>.001||
       Math.abs(pitchTarget-pitch)>.001||Math.abs(ringTarget-ringRotation)>.001||
       Math.abs(yawMotion.velocity)>.0001||Math.abs(pitchMotion.velocity)>.0001||
@@ -2414,10 +2502,11 @@ loadFonts().catch(()=>{});
         cursorStrength:'Насколько далеко точки расступаются от курсора, в экранных пикселях. Ноль отключает эффект.',
         cursorRadius:'Радиус области отталкивания вокруг курсора, в экранных пикселях.',
         cursorReturn:'Время плавного возврата точек после ухода курсора, в миллисекундах. Ноль возвращает их сразу.',
-        cornerRadius:'Радиус скругления углов в процентах от короткой стороны картинки. Маска действует и на точки, и на лучи.',
+        cornerRadius:'Радиус скругления углов картинки в процентах от её короткой стороны.',
         edgeSoftness:'Ширина плавного затухания по краю картинки в процентах от её короткой стороны.',
-        renderStyle:'Те же цветные элементы можно показывать точками или лучами. Лучи выходят из точек в глубину и вращаются вместе с картинкой.',
-        rayLength:'Длина лучей в пространстве, в пикселях до поворота и масштабирования. Конец каждого луча плавно затухает.',
+        pointRayLength:'Общая длина двух половин луча до поворота и перспективы, в пикселях. Точка закреплена в середине: одна половина идёт внутрь объёма, другая в обратную сторону. Оба конца затухают. Ноль оставляет только точки.',
+        rayBrightness:'Яркость только лучей, независимо от точек и их свечения. 100% — текущий уровень, 0% скрывает лучи. Толщина и длина сохраняются.',
+        rayWidth:'Толщина луча у основания в экранных пикселях, независимо от размера точки. К дальнему концу луч сужается. Ноль скрывает лучи, сохраняя точки.',
         scale:'100% — длинная сторона видимого объёма равна внешнему диаметру плеера с учётом глубины и поворота. Когда плеер скрыт, колесо приближает и отдаляет картинку.',
         mode:'По музыке: объём реагирует на звук. На паузе текущая деформация и музыкальное вращение замирают. С первого кадра картинка уже объёмная. «Плоскость» отключает глубину и толщину облака.',
         depth:'Разнос цветовых слоёв в глубину, в пикселях. Тёплые цвета ближе, холодные дальше. Работает и на паузе; «Плоскость» отключает глубину.',
@@ -2426,13 +2515,14 @@ loadFonts().catch(()=>{});
         parallaxMs:'Время плавного поворота и возврата при движении курсора, в миллисекундах.',
         density:'Число частиц по ширине картинки. Меньше частиц — больше воздуха между ними; больше — подробнее изображение.',
         pointSize:'Средний диаметр яркого ядра частицы в пикселях до перспективы. Размеры немного различаются, чтобы частицы выглядели естественнее.',
-        particleGlow:'Мягкий ореол вокруг круглых частиц. Ноль оставляет только яркое ядро. На лучи не влияет.',
-        sound:'Общий размах реакции картинки на звук. Частоты и сила каждого цвета задаются в разделе «Музыка → цвет».',
+        particleGlow:'Мягкий ореол только вокруг исходных точек. Длинные участки лучиков остаются без ореола, чтобы картинка не размывалась.',
+        sound:'Общая сила вытягивания. Каждый цвет независимо следует текущей энергии выбранных частот. Пока звук продолжается, лучик удерживает длину. Новая энергия плавно меняет длину без обязательного возврата в точку. Ноль отключает реакцию.',
         ...Object.fromEntries(COLOR_LINKS.flatMap(([key,label])=>[
-          [key+'Band',label+': какие частоты управляют движением и яркостью частиц. Можно выбрать весь звук или отключить реакцию.'],
-          [key+'Gain',label+': сила реакции на выбранные частоты. 100% — обычная, 0% — без музыкального движения. Общая «Сила звука» продолжает действовать.']
+          [key+'Band',label+': какие частоты независимо управляют вытягиванием этого цвета. Если двум цветам назначен один диапазон, их движение будет похожим. Можно выбрать весь звук или отключить реакцию.'],
+          [key+'Gain',label+': размах вытягивания от текущей энергии выбранных частот. 100% — обычный, 0% — без музыкального вытягивания этого цвета. Общая «Сила звука» усиливает все цвета.']
         ])),
-        smoothing:'Время сглаживания реакции на звук в миллисекундах.',
+        pointAttackMs:'Примерное время плавного приближения к новой длине при усилении выбранных частот, в миллисекундах. Скорость не сбрасывается при изменении сигнала. Ноль меняет длину сразу.',
+        pointReleaseMs:'Примерное время плавного сокращения при ослаблении частот, в миллисекундах. Если звук усилится раньше, лучик продолжит движение к новой длине, сохраняя текущую скорость. В тишине вернётся в точку. Ноль сокращает сразу.',
         transition:'Время перехода между плоской картинкой и объёмом в миллисекундах.',
         turns:'Сколько полных оборотов по часовой стрелке делает картинка за один трек. Положение связано с прогрессом музыки.',
         spin3D:'Размах плавных поворотов по двум пространственным осям, в градусах. Ноль оставляет вращение по часовой стрелке.',
@@ -2447,13 +2537,14 @@ loadFonts().catch(()=>{});
     imagePanel.vyhod();
     const search=imagePanel.panel.querySelector('.st-poisk');
     if(search){search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));}
-    imagePanel.telo.querySelectorAll('.st-sec[aria-expanded="false"]').forEach(heading=>heading.click());
     imagePanel.telo.querySelectorAll(':scope > .card').forEach(card=>{
       if(!Array.from(card.querySelectorAll('.row[data-k]')).some(row=>Object.hasOwn(DEFAULTS,row.dataset.k))){
         card.classList.add('player-panel-extra');
         card.previousElementSibling?.classList.add('player-panel-extra');
       }
     });
+    // При каждой загрузке начинаем с компактного списка закрытых блоков.
+    imagePanel.telo.querySelectorAll('.st-sec[aria-expanded="true"],.st-grp-sh[aria-expanded="true"]').forEach(heading=>heading.click());
     const title=document.createElement('p');title.className='image-panel-heading';title.textContent='Изображение';
     const note=document.createElement('p');note.className='image-panel-note';
     note.textContent='Когда плеер скрыт, перетаскивание вращает картинку, колесо меняет её размер. Глубина и объём доступны и на паузе.';
@@ -2722,13 +2813,10 @@ loadFonts().catch(()=>{});
     .player-kreator-compact .st-reset:not(.player-panel-action),
     .player-kreator-compact .player-panel-extra,
     .player-kreator-compact .st-shvat,
-    .player-kreator-compact .st-sec-znak,
-    .player-kreator-compact .st-grp-ch,
     .player-kreator-compact .st-grp-schet{display:none!important}
     .player-kreator-compact .st-sec,
-    .player-kreator-compact .st-grp-sh{cursor:default;pointer-events:none}
+    .player-kreator-compact .st-grp-sh{cursor:pointer;pointer-events:auto}
     .player-kreator-compact .st-grp-imya{white-space:normal;line-height:1.35}
-    .player-kreator-compact .st-grp-sh:disabled{opacity:1}
     .player-kreator-compact .row[data-k^="gap"]{min-height:36px}
     .player-kreator-compact .row[data-k^="gap"] .st-uvod{display:none}
     .player-kreator-compact .row[data-k^="gap"] .st-pole{width:58px;padding:0 24px 0 6px}
@@ -2742,20 +2830,11 @@ loadFonts().catch(()=>{});
     .player-kreator-compact .player-reference-status:empty{display:none}
   `;
   document.head.append(compactStyle);
-  // Штатными обработчиками снимаем прежний поиск и свёрнутость. Значения
-  // ручек при этом не меняются. После этого заголовки — подписи одной ленты.
+  // Все настройки доступны одной лентой; секции сворачиваются штатно и помнят состояние.
   panel.vyhod();
   const search=panel.panel.querySelector('.st-poisk');
   search.value='';
   search.dispatchEvent(new Event('input',{bubbles:true}));
-  panel.telo.querySelectorAll('.st-sec[aria-expanded="false"],.st-grp-sh[aria-expanded="false"]').forEach(heading=>heading.click());
-  panel.telo.querySelectorAll('.st-grp').forEach(group=>{
-    group.classList.remove('st-grp-zakryta','st-ne-nayden');
-    const body=group.querySelector(':scope > .st-grp-telo');
-    const heading=group.querySelector(':scope > .st-grp-sh');
-    if(body)body.hidden=false;
-    if(heading){heading.setAttribute('aria-expanded','true');heading.disabled=true;}
-  });
   panel.telo.querySelectorAll(':scope > .card').forEach(card=>{
     const heading=card.previousElementSibling;
     const hasControls=Array.from(card.querySelectorAll('.row[data-k]')).some(row=>keys.includes(row.dataset.k));
@@ -2764,12 +2843,14 @@ loadFonts().catch(()=>{});
       if(heading?.classList.contains('st-sec'))heading.classList.add('player-panel-extra');
       return;
     }
-    card.hidden=false;card.classList.remove('st-ne-nayden');
+    card.classList.remove('st-ne-nayden');
     if(heading?.classList.contains('st-sec')){
-      heading.hidden=false;heading.classList.remove('st-closed','st-ne-nayden');
-      heading.removeAttribute('role');heading.removeAttribute('tabindex');heading.setAttribute('aria-expanded','true');
+      heading.hidden=false;heading.classList.remove('st-ne-nayden');
+      card.hidden=heading.getAttribute('aria-expanded')==='false';
     }
   });
+  // Закрываем и разделы, и вложенные группы, сохраняя значения всех ручек.
+  panel.telo.querySelectorAll('.st-sec[aria-expanded="true"],.st-grp-sh[aria-expanded="true"]').forEach(heading=>heading.click());
   const referenceActions=document.createElement('div');referenceActions.className='player-panel-actions';
   const referenceButton=document.createElement('button');referenceButton.type='button';
   referenceButton.className='st-reset player-panel-action';referenceButton.textContent='Считать эталоном';
