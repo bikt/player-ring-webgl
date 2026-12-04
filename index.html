@@ -1,6 +1,7 @@
 <!doctype html>
 <!--
 ЗАКОН СТЕНДА
+Общие повороты, центр дыхания и точка схода лучей считаются один раз на кадр. На телефоне фон ограничен 200 частицами по ширине и разрешением 1.25×; чёткость плеера независима.
 На паузе и при музыке частицы плавно блуждают около исходных мест по независимым траекториям; размах и скорость задаются отдельно.
 Отдельная карта задаёт рельеф пигмента в воде: передний бирюзовый клуб ближе молочных складок и дальних струй.
 Наведение раскрывает объём: у v3 — вокруг середины красной надписи, у остальных фонов — вокруг курсора. Ближние части сильнее дальних; уход плавно возвращает объём.
@@ -2019,6 +2020,8 @@ loadFonts().catch(()=>{});
   const api=window.PlayerStand;
   const audio=document.getElementById('audio');
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  const phoneMedia=matchMedia('(max-width: 767px), (pointer: coarse) and (max-height: 767px)');
+  const frameUniforms={turn:new Float32Array(9),rollRotation:new Float32Array(2),rayFocus:new Float32Array(3),breathCenter:new Float32Array(2)};
   let image=new Image(),depthImage=null,imageRevision=0,aspect=1.5;
   let gl=null,program=null,buffer=null,cornerBuffer=null,instancing=null,locations=null,vertexCount=0;
   const QUAD_CORNERS=new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]);
@@ -2110,11 +2113,13 @@ loadFonts().catch(()=>{});
       attribute float a_volume;
       attribute vec2 a_corner;
       uniform vec2 u_view;
-      uniform vec2 u_angles,u_origin;
+      uniform mat3 u_turn;
+      uniform vec2 u_rollRotation,u_origin;
       uniform vec2 u_pointer;
-      uniform vec4 u_breathAnchor;
+      uniform vec2 u_breathCenter;
+      uniform vec3 u_rayFocus;
       uniform float u_pointerStrength,u_pointerRadius,u_pointerMix;
-      uniform float u_scale,u_depth,u_thickness,u_form,u_sphere,u_time,u_sound,u_size,u_fit,u_roll,u_breath,u_breathRadius;
+      uniform float u_scale,u_depth,u_thickness,u_form,u_sphere,u_time,u_sound,u_size,u_fit,u_breath,u_breathRadius;
       uniform float u_bands[8];
       uniform float u_pointRayLength,u_idleTime,u_idleStrength;
       uniform mediump float u_rayWidth;
@@ -2127,19 +2132,15 @@ loadFonts().catch(()=>{});
       varying vec3 v_anchor;
       varying vec2 v_local;
       varying vec2 v_glow;
-      vec3 turnPoint(vec3 p){
-        float cy=cos(u_angles.x),sy=sin(u_angles.x),cx=cos(u_angles.y),sx=sin(u_angles.y);
-        p=vec3(p.x*cy+p.z*sy,p.y,-p.x*sy+p.z*cy);
-        return vec3(p.x,p.y*cx-p.z*sx,p.y*sx+p.z*cx);
-      }
+      vec3 turnPoint(vec3 p){return u_turn*p;}
       float perspectiveAt(vec3 p){return 1100.0/max(380.0,1100.0-p.z);}
       vec2 projectPoint(vec3 p){
         vec2 xy=p.xy*perspectiveAt(p);
-        return (vec2(xy.x*cos(u_roll)+xy.y*sin(u_roll),-xy.x*sin(u_roll)+xy.y*cos(u_roll))-u_origin)*u_fit;
+        return (vec2(xy.x*u_rollRotation.x+xy.y*u_rollRotation.y,-xy.x*u_rollRotation.y+xy.y*u_rollRotation.x)-u_origin)*u_fit;
       }
       vec3 unprojectPoint(vec2 screen,float z){
         vec2 xy=screen/max(0.0001,u_fit)+u_origin;
-        xy=vec2(xy.x*cos(u_roll)-xy.y*sin(u_roll),xy.x*sin(u_roll)+xy.y*cos(u_roll));
+        xy=vec2(xy.x*u_rollRotation.x-xy.y*u_rollRotation.y,xy.x*u_rollRotation.y+xy.y*u_rollRotation.x);
         return vec3(xy/perspectiveAt(vec3(0.0,0.0,z)),z);
       }
       // Одинаковая геометрия для частиц и закреплённого центра дыхания.
@@ -2168,7 +2169,7 @@ loadFonts().catch(()=>{});
         vec2 restScreen=projectPoint(turnPoint(p));
         // У фотографии центр закреплён в надписи и проходит те же повороты,
         // сворачивание и проекцию, что сама картинка. Курсор только включает дыхание.
-        vec2 breathCenter=u_breathAnchor.w>0.5?projectPoint(turnPoint(imagePoint(u_breathAnchor.xyz,0.0))):u_pointer;
+        vec2 breathCenter=u_breathCenter;
         float localBreath=1.0-smoothstep(0.0,max(0.001,u_breathRadius),length(restScreen-breathCenter));
         float nearDepth=clamp(a_position.z*0.5+0.5,0.0,1.0);
         p.z+=u_breath*localBreath*nearDepth*nearDepth;
@@ -2192,8 +2193,7 @@ loadFonts().catch(()=>{});
         }
         // Центр сцены совпадает с плэй. Общая точка схода остаётся за ним
         // при повороте, наклоне, подгонке картинки и движении курсора.
-        float innerDepth=u_depth+u_thickness*0.5+u_scale*0.25;
-        vec3 focus=unprojectPoint(vec2(0.0),-innerDepth);
+        vec3 focus=u_rayFocus;
         vec3 towardInside=focus-base;
         float insideDistance=max(0.001,length(towardInside));
         float depthLength=u_pointRayLength*min(drive,2.0);
@@ -2285,7 +2285,7 @@ loadFonts().catch(()=>{});
     cornerBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cornerBuffer);gl.bufferData(gl.ARRAY_BUFFER,QUAD_CORNERS,gl.STATIC_DRAW);
     locations={};
     for(const name of ['position','color','band','opacity','volume','corner'])locations[name]=gl.getAttribLocation(program,'a_'+name);
-    for(const name of ['view','angles','origin','pointer','pointerStrength','pointerRadius','pointerMix','scale','depth','thickness','form','sphere','time','sound','size','ratio','fit','roll','pointRayLength','particleGlow','rayBrightness','rayWidth','breath','breathRadius','glowPass','glowRadius','idleTime','idleStrength','breathAnchor'])
+    for(const name of ['view','turn','rollRotation','rayFocus','breathCenter','origin','pointer','pointerStrength','pointerRadius','pointerMix','scale','depth','thickness','form','sphere','time','sound','size','ratio','fit','pointRayLength','particleGlow','rayBrightness','rayWidth','breath','breathRadius','glowPass','glowRadius','idleTime','idleStrength'])
       locations[name]=gl.getUniformLocation(program,'u_'+name);
     locations.bands=gl.getUniformLocation(program,'u_bands[0]');
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -2353,9 +2353,38 @@ loadFonts().catch(()=>{});
     if(count<4)return null;
     return {x:(left+right)/(2*(columns-1))-.5,y:(.5-(top+bottom)/(2*(rows-1)))/aspect,z:depthSum/count};
   }
+  function imageQuality(density,ratio,mobile){
+    return {density:Math.min(Math.round(density),mobile?200:Infinity),pixelRatio:Math.min(mobile?1.25:2,ratio||1)};
+  }
+  function updateImageFrame(out,view){
+    const {angle,pitch,roll,scale,depth,thickness,form,sphere,originX,originY,fit,pointerX,pointerY,anchor}=view;
+    const cy=Math.cos(angle),sy=Math.sin(angle),cx=Math.cos(pitch),sx=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
+    // Матрица и поворот экрана общие для всех частиц и обоих проходов.
+    const m=out.turn;
+    m[0]=cy;m[1]=sy*sx;m[2]=-sy*cx;m[3]=0;m[4]=cx;m[5]=sx;m[6]=sy;m[7]=-cy*sx;m[8]=cy*cx;
+    out.rollRotation[0]=cr;out.rollRotation[1]=sr;
+    const focusZ=-(depth+thickness*.5+scale*.25),focusPerspective=1100/Math.max(380,1100-focusZ);
+    out.rayFocus[0]=(originX*cr-originY*sr)/focusPerspective;
+    out.rayFocus[1]=(originX*sr+originY*cr)/focusPerspective;
+    out.rayFocus[2]=focusZ;
+    if(anchor){
+      let x=anchor.x*scale,y=anchor.y*scale,z=anchor.z*depth*form;
+      const longitude=anchor.x*1.9,latitude=anchor.y*1.5,radius=scale*.42,mix=sphere*form;
+      x+=(Math.sin(longitude)*Math.cos(latitude)*radius-x)*mix;
+      y+=(Math.sin(latitude)*radius-y)*mix;
+      z+=(Math.cos(longitude)*Math.cos(latitude)*radius+anchor.z*depth*.3-z)*mix;
+      const tx=x*cy+z*sy,tz=-x*sy+z*cy,ty=y*cx-tz*sx;
+      const perspective=1100/Math.max(380,1100-(y*sx+tz*cx));
+      out.breathCenter[0]=((tx*cr+ty*sr)*perspective-originX)*fit;
+      out.breathCenter[1]=((-tx*sr+ty*cr)*perspective-originY)*fit;
+    }else{
+      out.breathCenter[0]=pointerX;out.breathCenter[1]=pointerY;
+    }
+    return out;
+  }
   function rebuildPoints(){
     if(!gl||contextLost||!sourceReady)return;
-    const columns=Math.round(settings.density);
+    const columns=imageQuality(settings.density,devicePixelRatio,phoneMedia.matches).density;
     const rows=Math.max(1,Math.round(columns/aspect));
     const sample=document.createElement('canvas');
     sample.width=columns;sample.height=rows;
@@ -2402,6 +2431,8 @@ loadFonts().catch(()=>{});
       }
     }
     vertexCount=points.length/9;
+    canvas.dataset.renderQuality=phoneMedia.matches?'phone':'desktop';
+    canvas.dataset.particleColumns=String(columns);canvas.dataset.particleCount=String(vertexCount);
     boundSamples=[];
     const stride=Math.max(1,Math.floor(vertexCount/4096))*9;
     for(let i=0;i<points.length;i+=stride)boundSamples.push(points[i],points[i+1],points[i+2],points[i+8]);
@@ -2550,7 +2581,7 @@ loadFonts().catch(()=>{});
     if(!gl||contextLost||!settings.imageVisible||document.hidden||failed)return;
     const dt=Math.min(.05,lastTime?(now-lastTime)/1000:1/60);lastTime=now;
     const rect=host.getBoundingClientRect();
-    width=Math.max(1,rect.width);height=Math.max(1,rect.height);pixelRatio=Math.min(2,devicePixelRatio||1);
+    width=Math.max(1,rect.width);height=Math.max(1,rect.height);pixelRatio=imageQuality(settings.density,devicePixelRatio,phoneMedia.matches).pixelRatio;
     const state=api.getState();
     // Пауза останавливает музыку, но не схлопывает пространство картинки.
     const targetForm=settings.mode==='flat'?0:1;
@@ -2616,12 +2647,16 @@ loadFonts().catch(()=>{});
       instancing.vertexAttribDivisorANGLE(locations.corner,0);
     }else gl.vertexAttribPointer(locations.corner,2,gl.FLOAT,false,44,36);
     gl.uniform2f(locations.view,width,height);
-    gl.uniform2f(locations.angles,angle,viewPitch);
+    updateImageFrame(frameUniforms,{angle,pitch:viewPitch,roll,scale,depth:settings.depth,thickness:settings.cloudThickness,
+      form,sphere:settings.sphere/100,originX,originY,fit,pointerX,pointerY,anchor:breathAnchor});
+    gl.uniformMatrix3fv(locations.turn,false,frameUniforms.turn);
+    gl.uniform2fv(locations.rollRotation,frameUniforms.rollRotation);
+    gl.uniform3fv(locations.rayFocus,frameUniforms.rayFocus);
+    gl.uniform2fv(locations.breathCenter,frameUniforms.breathCenter);
     gl.uniform2f(locations.origin,originX,originY);
     gl.uniform2f(locations.pointer,pointerX,pointerY);
-    gl.uniform4f(locations.breathAnchor,breathAnchor?.x??0,breathAnchor?.y??0,breathAnchor?.z??0,breathAnchor?1:0);
     for(const [key,value] of Object.entries({
-      scale,fit,roll,depth:settings.depth,thickness:settings.cloudThickness,form,sphere:settings.sphere/100,time:musicTime,
+      scale,fit,depth:settings.depth,thickness:settings.cloudThickness,form,sphere:settings.sphere/100,time:musicTime,
       sound:settings.sound,size:settings.pointSize,ratio:pixelRatio,breath:breath.depth,breathRadius:settings.breathRadius,
       idleTime:idle.time,idleStrength:idle.strength,
       pointRayLength:settings.pointRayLength,particleGlow:settings.particleGlow/100,glowRadius:settings.particleGlowRadius,rayBrightness:settings.rayBrightness/100,rayWidth:settings.rayWidth,
@@ -2724,6 +2759,7 @@ loadFonts().catch(()=>{});
     lastTime=0;requestFrame();
   });
   reducedMotion.addEventListener('change',requestFrame);
+  phoneMedia.addEventListener('change',()=>{rebuildPoints();requestFrame();});
   const resizeObserver=new ResizeObserver(requestFrame);
   resizeObserver.observe(host);
   resizeObserver.observe(document.getElementById('scene'));
@@ -2781,7 +2817,7 @@ loadFonts().catch(()=>{});
         breathRadius:'На v3 центр дыхания находится в середине красной надписи и следует за её поворотом; на остальных фонах — под курсором. Радиус локального раскрытия вокруг центра дыхания, в экранных пикселях. В центре эффект сильнее, к краю плавно сходит к нулю. Ноль отключает дыхание.',
         parallax:'Небольшой поворот объёма за курсором, в градусах. Ближние и дальние частицы смещаются по-разному. Ноль отключает эффект.',
         parallaxMs:'Время плавного поворота и возврата при движении курсора, в миллисекундах.',
-        density:'Число частиц по ширине картинки. Меньше частиц — больше воздуха между ними; больше — подробнее изображение.',
+        density:'Число частиц по ширине картинки. На телефоне действует предел 200, на компьютере — выбранное значение. Меньше частиц — больше воздуха между ними; больше — подробнее изображение.',
         pointSize:'Средний диаметр яркого ядра частицы в пикселях до перспективы. Размеры немного различаются, чтобы частицы выглядели естественнее.',
         particleGlow:'0% — чёткие точки без свечения. 100% — выраженный мягкий свет и яркое ядро; у отдельных светлых частиц ореолы шире. Свечение не растягивается вдоль лучей.',
         particleGlowRadius:'Базовый радиус мягкого ореола в экранных пикселях. Не зависит от размера точек: маленькие частицы могут светиться широко. У отдельных ярких частиц ореол шире. Ноль скрывает ореол; сила свечения задаётся соседней ручкой.',
