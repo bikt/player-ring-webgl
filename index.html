@@ -3,7 +3,7 @@
 ЗАКОН СТЕНДА
 На паузе и при музыке частицы плавно блуждают около исходных мест по независимым траекториям; размах и скорость задаются отдельно.
 Отдельная карта задаёт рельеф пигмента в воде: передний бирюзовый клуб ближе молочных складок и дальних струй.
-Наведение локально раскрывает объём вокруг курсора; ближние части сильнее дальних. Уход плавно возвращает его.
+Наведение раскрывает объём: у v3 — вокруг середины красной надписи, у остальных фонов — вокруг курсора. Ближние части сильнее дальних; уход плавно возвращает объём.
 Лучики растут в обе стороны от закреплённых точек и затухают на обоих концах.
 Свечение складывается вокруг частиц отдельным слоем; ручка задаёт его силу от чётких точек до световых ореолов.
 Картинка и плеер включаются независимо. Параметры картинки живут в отдельной панели.
@@ -1845,7 +1845,7 @@ loadFonts().catch(()=>{});
     "cloudThickness": 0,
     "idleStrength": 4,
     "idleSpeed": 2,
-    "breathStrength": 245,
+    "breathStrength": 340,
     "breathSpeed": 1,
     "breathRadius": 690,
     "density": 400,
@@ -2024,7 +2024,7 @@ loadFonts().catch(()=>{});
   const QUAD_CORNERS=new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]);
   let frame=0,lastTime=0,form=settings.mode==='flat'?0:1,pointerDrag=null;
   let width=1,height=1,pixelRatio=1;
-  let boundSamples=[],projectionCache=null;
+  let boundSamples=[],projectionCache=null,breathAnchor=null;
   let currentBands=new Float32Array(8),ringRotation=0;
   const bandResponse={
     filtered:new Float32Array(8),
@@ -2112,6 +2112,7 @@ loadFonts().catch(()=>{});
       uniform vec2 u_view;
       uniform vec2 u_angles,u_origin;
       uniform vec2 u_pointer;
+      uniform vec4 u_breathAnchor;
       uniform float u_pointerStrength,u_pointerRadius,u_pointerMix;
       uniform float u_scale,u_depth,u_thickness,u_form,u_sphere,u_time,u_sound,u_size,u_fit,u_roll,u_breath,u_breathRadius;
       uniform float u_bands[8];
@@ -2141,6 +2142,14 @@ loadFonts().catch(()=>{});
         xy=vec2(xy.x*cos(u_roll)-xy.y*sin(u_roll),xy.x*sin(u_roll)+xy.y*cos(u_roll));
         return vec3(xy/perspectiveAt(vec3(0.0,0.0,z)),z);
       }
+      // Одинаковая геометрия для частиц и закреплённого центра дыхания.
+      vec3 imagePoint(vec3 position,float volume){
+        vec3 p=vec3(position.xy*u_scale,(position.z*u_depth+volume*u_thickness)*u_form);
+        float longitude=position.x*1.9,latitude=position.y*1.5;
+        vec3 sphere=vec3(sin(longitude)*cos(latitude),sin(latitude),cos(longitude)*cos(latitude))*u_scale*0.42;
+        sphere.z+=position.z*u_depth*0.3+volume*u_thickness;
+        return mix(p,sphere,u_sphere*u_form);
+      }
       vec3 idleFlow(float seed){
         vec3 phase=fract(vec3(seed,seed*7.13,seed*13.71))*6.2831853;
         vec3 rate=vec3(0.45,0.37,0.29)+fract(vec3(seed*3.17,seed*5.73,seed*9.41))*0.35;
@@ -2149,20 +2158,18 @@ loadFonts().catch(()=>{});
       void main(){
         float energy=0.0;
         for(int i=0;i<8;i++){if(abs(a_band-float(i))<0.5)energy=u_bands[i];}
-        vec3 p=vec3(a_position.xy*u_scale,(a_position.z*u_depth+a_volume*u_thickness)*u_form);
+        vec3 p=imagePoint(a_position,a_volume);
         float response=energy*u_sound*0.01*u_form;
         float drive=response/(1.0+response*0.35);
         float phase=a_position.x*7.0+a_position.y*5.0;
         // Музыка вытягивает частицы, не сдвигая их основания.
-        float longitude=a_position.x*1.9;
-        float latitude=a_position.y*1.5;
-        vec3 sphere=vec3(sin(longitude)*cos(latitude),sin(latitude),cos(longitude)*cos(latitude))*u_scale*0.42;
-        sphere.z+=a_position.z*u_depth*0.3+a_volume*u_thickness;
-        p=mix(p,sphere,u_sphere*u_form);
         // Поле привязано к исходной проекции, не преследует уже смещённые частицы.
         // Карта глубины, а не цвет или случайный разброс, определяет силу рельефа.
         vec2 restScreen=projectPoint(turnPoint(p));
-        float localBreath=1.0-smoothstep(0.0,max(0.001,u_breathRadius),length(restScreen-u_pointer));
+        // У фотографии центр закреплён в надписи и проходит те же повороты,
+        // сворачивание и проекцию, что сама картинка. Курсор только включает дыхание.
+        vec2 breathCenter=u_breathAnchor.w>0.5?projectPoint(turnPoint(imagePoint(u_breathAnchor.xyz,0.0))):u_pointer;
+        float localBreath=1.0-smoothstep(0.0,max(0.001,u_breathRadius),length(restScreen-breathCenter));
         float nearDepth=clamp(a_position.z*0.5+0.5,0.0,1.0);
         p.z+=u_breath*localBreath*nearDepth*nearDepth;
         float seed=fract(sin(dot(a_position.xy,vec2(127.1,311.7)))*43758.5453);
@@ -2278,7 +2285,7 @@ loadFonts().catch(()=>{});
     cornerBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cornerBuffer);gl.bufferData(gl.ARRAY_BUFFER,QUAD_CORNERS,gl.STATIC_DRAW);
     locations={};
     for(const name of ['position','color','band','opacity','volume','corner'])locations[name]=gl.getAttribLocation(program,'a_'+name);
-    for(const name of ['view','angles','origin','pointer','pointerStrength','pointerRadius','pointerMix','scale','depth','thickness','form','sphere','time','sound','size','ratio','fit','roll','pointRayLength','particleGlow','rayBrightness','rayWidth','breath','breathRadius','glowPass','glowRadius','idleTime','idleStrength'])
+    for(const name of ['view','angles','origin','pointer','pointerStrength','pointerRadius','pointerMix','scale','depth','thickness','form','sphere','time','sound','size','ratio','fit','roll','pointRayLength','particleGlow','rayBrightness','rayWidth','breath','breathRadius','glowPass','glowRadius','idleTime','idleStrength','breathAnchor'])
       locations[name]=gl.getUniformLocation(program,'u_'+name);
     locations.bands=gl.getUniformLocation(program,'u_bands[0]');
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -2333,6 +2340,19 @@ loadFonts().catch(()=>{});
     const t=Math.max(0,Math.min(1,-distance/feather));
     return t*t*(3-2*t);
   }
+  function findCaptionAnchor(pixels,depths,columns,rows,aspect,variant){
+    if(variant!=='v3'||!depths||columns<2||rows<2)return null;
+    let left=columns,right=-1,top=rows,bottom=-1,depthSum=0,count=0;
+    for(let y=0;y<rows;y++)for(let x=0;x<columns;x++){
+      const i=(y*columns+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+      // Единственный цвет на чёрно-белом портрете — красные буквы.
+      if(pixels[i+3]<32||r<80||r<g*2||r<b*2)continue;
+      left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+      depthSum+=depths[i]/255*2-1;count++;
+    }
+    if(count<4)return null;
+    return {x:(left+right)/(2*(columns-1))-.5,y:(.5-(top+bottom)/(2*(rows-1)))/aspect,z:depthSum/count};
+  }
   function rebuildPoints(){
     if(!gl||contextLost||!sourceReady)return;
     const columns=Math.round(settings.density);
@@ -2347,6 +2367,8 @@ loadFonts().catch(()=>{});
       context.clearRect(0,0,columns,rows);context.drawImage(depthImage,0,0,columns,rows);
       depths=context.getImageData(0,0,columns,rows).data;
     }
+    breathAnchor=findCaptionAnchor(pixels,depths,columns,rows,aspect,canvas.dataset.backgroundVersion);
+    canvas.dataset.breathAnchor=breathAnchor?JSON.stringify(breathAnchor):'cursor';
     const points=[];
     for(let y=0;y<rows;y++){
       for(let x=0;x<columns;x++){
@@ -2597,6 +2619,7 @@ loadFonts().catch(()=>{});
     gl.uniform2f(locations.angles,angle,viewPitch);
     gl.uniform2f(locations.origin,originX,originY);
     gl.uniform2f(locations.pointer,pointerX,pointerY);
+    gl.uniform4f(locations.breathAnchor,breathAnchor?.x??0,breathAnchor?.y??0,breathAnchor?.z??0,breathAnchor?1:0);
     for(const [key,value] of Object.entries({
       scale,fit,roll,depth:settings.depth,thickness:settings.cloudThickness,form,sphere:settings.sphere/100,time:musicTime,
       sound:settings.sound,size:settings.pointSize,ratio:pixelRatio,breath:breath.depth,breathRadius:settings.breathRadius,
@@ -2753,9 +2776,9 @@ loadFonts().catch(()=>{});
         mode:'По музыке: объём реагирует на звук. На паузе текущая деформация и музыкальное вращение замирают. С первого кадра картинка уже объёмная. «Плоскость» отключает глубину и толщину облака.',
         depth:'Глубина рельефа по отдельной карте: светлые участки ближе, тёмные дальше. У пигмента передний бирюзовый клуб ближе молочных складок, а тонкие струи уходят в глубину. Карта передаёт условный рельеф, а не яркость цвета. «Плоскость» отключает глубину.',
         cloudThickness:'Дополнительный разброс частиц вокруг рельефа, в пикселях. Не влияет на то, какие части карты считаются ближними.',
-        breathStrength:'Насколько рельеф раскрывается вокруг курсора при наведении, в пикселях до перспективы. Ближние части выступают сильнее дальних. При уходе курсора возвращается исходный объём. Ноль отключает дыхание.',
+        breathStrength:'Насколько рельеф раскрывается при наведении, в пикселях до перспективы. Ближние части выступают сильнее дальних. При уходе курсора возвращается исходный объём. Ноль отключает дыхание.',
         breathSpeed:'Скорость раскрытия и возврата. 1× — спокойный переход, больше — быстрее, меньше — медленнее. 0 отключает дыхание. Работает на паузе. Во время перетаскивания скрытой картинки приоритет у вращения.',
-        breathRadius:'Радиус локального раскрытия вокруг курсора, в экранных пикселях. В центре эффект сильнее, к краю плавно сходит к нулю. Ноль отключает дыхание.',
+        breathRadius:'На v3 центр дыхания находится в середине красной надписи и следует за её поворотом; на остальных фонах — под курсором. Радиус локального раскрытия вокруг центра дыхания, в экранных пикселях. В центре эффект сильнее, к краю плавно сходит к нулю. Ноль отключает дыхание.',
         parallax:'Небольшой поворот объёма за курсором, в градусах. Ближние и дальние частицы смещаются по-разному. Ноль отключает эффект.',
         parallaxMs:'Время плавного поворота и возврата при движении курсора, в миллисекундах.',
         density:'Число частиц по ширине картинки. Меньше частиц — больше воздуха между ними; больше — подробнее изображение.',
@@ -2793,7 +2816,7 @@ loadFonts().catch(()=>{});
     imagePanel.telo.querySelectorAll('.st-sec[aria-expanded="true"],.st-grp-sh[aria-expanded="true"]').forEach(heading=>heading.click());
     const title=document.createElement('p');title.className='image-panel-heading';title.textContent='Изображение';
     const note=document.createElement('p');note.className='image-panel-note';
-    note.textContent='Наведи курсор — рельеф плавно раскрывается вокруг него: ближние части сильнее дальних. Убери курсор — объём вернётся. При скрытом плеере перетаскивание вращает, колесо меняет размер. Карта глубины подготовлена для исходной картинки.';
+    note.textContent='Наведи курсор — рельеф плавно раскрывается: ближние части сильнее дальних. На v3 центр дыхания закреплён в красной надписи, на других фонах следует за курсором. Убери курсор — объём вернётся. При скрытом плеере перетаскивание вращает, колесо меняет размер. Карта глубины подготовлена для исходной картинки.';
     const upload=document.createElement('label');upload.className='image-panel-file';upload.textContent='Своя картинка';
     const input=document.createElement('input');input.type='file';input.accept='image/*';
     input.addEventListener('change',()=>{
