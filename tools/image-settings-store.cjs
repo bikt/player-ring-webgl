@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const marker="const STORAGE_KEY='player-color-depth-image-v1';";
 const ranges={scale:[20,400],opacity:[0,100],cornerRadius:[0,50],edgeSoftness:[0,30],depth:[0,800],cloudThickness:[0,800],density:[80,640],pointSize:[.5,8],particleGlow:[0,100],sphere:[0,100],yaw:[-180,180],pitch:[-70,70],turns:[0,12],spin3D:[0,70],rotationLag:[0,4000],parallax:[0,35],parallaxMs:[0,2000],cursorStrength:[0,300],cursorRadius:[0,600],cursorReturn:[0,2000],sound:[0,300],transition:[0,2400]};
-const choices={mode:['audio','flat','volume']};
+const choices={mode:['audio','flat','volume'],backgroundVersion:['v1','v2','v3']};
 ranges.pointRayLength=[0,600];
 ranges.rayBrightness=[0,500];
 ranges.rayWidth=[0,12];
@@ -12,6 +12,8 @@ ranges.breathStrength=[0,1000];
 ranges.breathSpeed=[0,5];
 ranges.breathRadius=[0,800];
 ranges.particleGlowRadius=[0,20];
+ranges.idleStrength=[0,80];
+ranges.idleSpeed=[0,5];
 for(const color of ['Red','Orange','Yellow','Green','Cyan','Blue','Violet','Neutral']){
   choices['music'+color+'Band']=['off','all','0','1','2','3','4','5','6','7'];
   ranges['music'+color+'Gain']=[0,300];

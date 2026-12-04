@@ -1,6 +1,7 @@
 <!doctype html>
 <!--
 ЗАКОН СТЕНДА
+На паузе и при музыке частицы плавно блуждают около исходных мест по независимым траекториям; размах и скорость задаются отдельно.
 Отдельная карта задаёт рельеф пигмента в воде: передний бирюзовый клуб ближе молочных складок и дальних струй.
 Наведение локально раскрывает объём вокруг курсора; ближние части сильнее дальних. Уход плавно возвращает его.
 Лучики растут в обе стороны от закреплённых точек и затухают на обоих концах.
@@ -174,9 +175,9 @@ const DEFAULTS = Object.freeze({
   // Эти умолчания применяются и при первом открытии в другом браузере.
   titleSize:24, metadataSize:16, creditSize:24, titleFace:"medium", metadataFace:"light",creditFace:"medium",
   albumSize:24,albumFace:"medium",
-  sideMs:300,sideEase:"степенная",
+  sideMs:460,sideEase:"степенная",
   turnMs:650, easePower:3, revealMs:180,
-  chaseCycles:1,chaseMs:650,wheelChaseMs:300,chaseEase:'равномерная',chaseBez:[0,0,1,1],
+  chaseCycles:1,chaseMs:650,wheelChaseMs:450,chaseEase:'равномерная',chaseBez:[0,0,1,1],
   playCircleDiameter:328,playButtonSize:20,
   playIconScale:.45,playIconStroke:1,playIconMs:240,playIconEase:'bezier',playIconBez:[.4,0,.2,1],
   dragGain:1,dragThreshold:6,
@@ -187,8 +188,8 @@ const DEFAULTS = Object.freeze({
   schemeVisible:true,schemeFill:0,schemeStrokeOpacity:.35,schemeStroke:0,ringBoundaries:false,
   waveHeight:18,waveLength:100,
   activeStampOpacityPercent:100,progressTrackOpacityPercent:38,sectorOpacityPercent:100,waveOpacityPercent:100,ringBoundaryOpacityPercent:35,
-  gapProgressTimer:50,gapTimerAlbum:0,gapAlbumCredits:0,
-  gapCreditsTitles:0,gapTitlesStamps:50,gapStampsNumbers:0,
+  gapProgressTimer:70,gapTimerAlbum:0,gapAlbumCredits:0,
+  gapCreditsTitles:0,gapTitlesStamps:70,gapStampsNumbers:0,
   band:'GoGo Penguin', album:'v2.0'
 });
 const SCHEMA = [
@@ -555,7 +556,7 @@ function animateToSelected({fromWheel=false}={}) {
   // Следующий шаг колеса отсчитывается от цели, даже если кольцо ещё в пути.
   const anchor = fromWheel && turn?.fromWheel ? turn.to : rotation;
   const to = anchor + shortestRingDelta(target - anchor);
-  const duration = reducedMotion.matches ? 0 : fromWheel ? Math.min(params.sideMs,400) : params.sideMs;
+  const duration = reducedMotion.matches ? 0 : params.sideMs;
   if (duration === 0 || Math.abs(to - rotation) < 1e-7) {
     rotation = to;
     displayIndex = selectedIndex;
@@ -590,9 +591,9 @@ function selectTrack(index,{fromWheel=false}={}) {
   selectedIndex = index;
   elapsed = 0;
   loadAudio(index);
+  animateToSelected({fromWheel});
   beginDetailTransition(before,beforeTitle,fromWheel);
   if (continuePlaying) playCurrent();
-  animateToSelected({fromWheel});
   updateStatus();
   updateLabels();
   notify();
@@ -705,12 +706,62 @@ playerSurface.addEventListener('pointerleave',event=>{
 });
 hits.addEventListener('focusout',e=>{if(!hits.contains(e.relatedTarget))hideTitles();});
 hits.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTitles();e.preventDefault();}});
-let trackWheelAt=-Infinity,trackWheelDirection=0,wheelStamp=0,wheelAccum=0;
+let trackWheelAt=-Infinity,trackWheelDirection=0,wheelStamp=-Infinity,wheelAccum=0;
+let wheelGesturePrecision=false,wheelGestureDirection=0,wheelGestureTaken=0;
+let wheelMagnitude=0,wheelRises=0,wheelFalls=0,wheelTail=false,wheelFromControl=false;
 let ringDrag = null;
 let progressDrag = null;
 let ringClickToSuppress = null;
-let sectorPress=null;
+let trackPress=null;
 
+function resetTrackWheelGesture(){
+  wheelStamp=-Infinity;wheelAccum=0;
+  wheelGesturePrecision=false;wheelGestureDirection=0;wheelGestureTaken=0;
+  wheelMagnitude=0;wheelRises=0;wheelFalls=0;wheelTail=false;wheelFromControl=false;
+}
+function trackWheelStep(event,delta,now,consume=false){
+  const raw=Math.abs(event.deltaY||event.deltaX),magnitude=Math.abs(delta),direction=Math.sign(delta);
+  const diagonal=!!event.deltaX&&!!event.deltaY;
+  const coarse=event.deltaMode===1||event.deltaMode===2||
+    (!diagonal&&Number.isInteger(raw)&&raw>=100&&(raw%100===0||raw%120===0));
+  if(now-wheelStamp>220)resetTrackWheelGesture();
+  wheelStamp=now;
+  wheelGesturePrecision ||= !coarse;
+  if(wheelGestureDirection!==direction){
+    wheelAccum=0;wheelGestureDirection=direction;
+    wheelMagnitude=0;wheelRises=0;wheelFalls=0;wheelTail=false;
+  }
+  // Спадающий хвост остаётся хвостом и после округления до одинаковых дельт.
+  // Два последовательных усиления распознают новый толчок без полной паузы.
+  if(wheelMagnitude>0){
+    const rising=magnitude>wheelMagnitude*1.12+.25;
+    wheelRises=rising?wheelRises+1:0;
+    if(magnitude<wheelMagnitude*.97)wheelFalls++;
+    else if(rising)wheelFalls=0;
+    if(wheelFalls>=2)wheelTail=true;
+  }
+  wheelMagnitude=magnitude;
+  const freshPush=wheelGesturePrecision&&wheelTail&&wheelRises>=2&&
+    magnitude>=Math.max(6,params.wheelThreshold*.15)&&now-trackWheelAt>=params.trackWheelMs;
+  if(freshPush&&!consume){
+    wheelGestureTaken=0;wheelAccum=0;wheelTail=false;wheelFromControl=false;wheelFalls=0;wheelRises=0;
+  }
+  if(consume){wheelAccum=0;wheelGestureTaken=direction;wheelFromControl=true;return 0;}
+  if(wheelGesturePrecision&&wheelGestureTaken===direction){
+    if(wheelTail||wheelFromControl){wheelAccum=0;return 0;}
+    // Активная равномерная прокрутка идёт дальше по одному треку, без вечной защёлки.
+    wheelAccum+=delta;
+    if(now-trackWheelAt<Math.max(240,params.trackWheelMs)){
+      wheelAccum=direction*Math.min(Math.abs(wheelAccum),params.wheelThreshold);return 0;
+    }
+  }else wheelAccum+=delta;
+  if(Math.abs(wheelAccum)<params.wheelThreshold)return 0;
+  const repeating=trackWheelDirection===0||trackWheelDirection===direction;
+  if(!wheelGesturePrecision&&repeating&&now-trackWheelAt<params.trackWheelMs)return 0;
+  wheelAccum=0;wheelGestureTaken=direction;wheelFromControl=false;
+  trackWheelAt=now;trackWheelDirection=direction;
+  return direction;
+}
 function pointOnRing(event) {
   const box = scene.getBoundingClientRect();
   const scale=viewport.fitScale||1;
@@ -790,15 +841,23 @@ function isRingGripArea(point,target) {
 scene.addEventListener('pointerdown', event => {
   // Следующее отдельное нажатие уже не является click предыдущего drag.
   ringClickToSuppress = null;
-  sectorPress=null;
+  trackPress=null;
   const point = pointOnRing(event);
   // Видимая шкала приоритетнее прозрачных расширенных зон кнопок.
   if (beginProgressDrag(event, point)) return;
   if (event.button!==0||event.isPrimary===false||ringDrag||progressDrag)return;
-  if(trackAreaAt(point,event.target)==='sector'){
-    sectorPress={pointerId:event.pointerId,x:event.clientX,y:event.clientY,side:activeSide};
-    return;
+  const indices=sideIndices();
+  const trackButton=event.target.closest?.('.number-hit,.title-hit');
+  const buttonIndex=trackButton&&!trackButton.hidden?Number(trackButton.dataset.track):null;
+  const buttonTrack=buttonIndex!==null&&indices.includes(buttonIndex);
+  const area=buttonTrack?'ring':trackAreaAt(point,event.target);
+  if(area){
+    trackPress={pointerId:event.pointerId,x:event.clientX,y:event.clientY,side:activeSide,
+      selected:selectedIndex,index:buttonTrack?buttonIndex:trackAtAngle(point.angle,indices),
+      revealOnly:event.pointerType==='touch'&&!showTitles&&area==='ring'};
+    if(trackPress.revealOnly)revealTitles();
   }
+  if(area==='sector')return;
   if(!isRingGripArea(point,event.target))return;
   ringDrag = {
     pointerId:event.pointerId,
@@ -815,8 +874,8 @@ scene.addEventListener('pointerdown', event => {
 }, { capture:true });
 
 document.addEventListener('pointermove', event => {
-  if(sectorPress&&sectorPress.pointerId===event.pointerId&&Math.hypot(event.clientX-sectorPress.x,event.clientY-sectorPress.y)>=params.dragThreshold){
-    sectorPress=null;
+  if(trackPress&&trackPress.pointerId===event.pointerId&&Math.hypot(event.clientX-trackPress.x,event.clientY-trackPress.y)>=params.dragThreshold){
+    trackPress=null;
   }
   if (progressDrag) { moveProgressDrag(event); return; }
   const drag = ringDrag;
@@ -842,7 +901,7 @@ document.addEventListener('pointermove', event => {
     // Capture только после порога: обычное нажатие остаётся кликом трека.
     try { scene.setPointerCapture(event.pointerId); } catch {}
     scene.classList.add('is-ring-dragging');
-    wheelAccum = 0;
+    resetTrackWheelGesture();
     revealTitles();
   }
   if (event.cancelable) event.preventDefault();
@@ -860,7 +919,7 @@ function finishRingDrag(event, cancelled = false) {
   if (drag.started) {
     if (event?.cancelable) event.preventDefault();
     ringClickToSuppress = { pointerId:drag.pointerId, until:performance.now() + 500 };
-    wheelAccum = 0;
+    resetTrackWheelGesture();
     trackWheelAt = performance.now();
     trackWheelDirection = 0;
     if (cancelled || activeSide !== drag.side || selectedIndex !== drag.selected) {
@@ -877,9 +936,24 @@ function finishRingDrag(event, cancelled = false) {
   if(drag.started)restoreHoverAfterDrag(event,cancelled);
 }
 
-document.addEventListener('pointerup', event => { finishProgressDrag(event); finishRingDrag(event); }, { capture:true });
+function finishTrackPress(event){
+  const press=trackPress;
+  if(!press||event.pointerId!==press.pointerId)return;
+  trackPress=null;
+  if(event.button!==0||press.side!==activeSide||press.selected!==selectedIndex||
+    !sideIndices().includes(press.index)||
+    Math.hypot(event.clientX-press.x,event.clientY-press.y)>=params.dragThreshold)return;
+  // Кнопка могла уехать под неподвижной мышью. Выбираем сохранённый при
+  // нажатии трек, а не изменившийся DOM-адресат последующего click.
+  ringClickToSuppress={pointerId:press.pointerId,until:performance.now()+500};
+  if(event.cancelable)event.preventDefault();
+  if(press.revealOnly)revealTitles();else selectTrack(press.index);
+}
+document.addEventListener('pointerup', event => {
+  finishProgressDrag(event);finishRingDrag(event);finishTrackPress(event);
+}, { capture:true });
 document.addEventListener('pointercancel', event => {
-  if(sectorPress?.pointerId===event.pointerId)sectorPress=null;
+  if(trackPress?.pointerId===event.pointerId)trackPress=null;
   finishProgressDrag(event,true);
   finishRingDrag(event,true);
 }, { capture:true });
@@ -903,9 +977,9 @@ document.addEventListener('keydown', event => {
   finishProgressDrag(null, true);
   finishRingDrag(null, true);
 }, { capture:true });
-window.addEventListener('blur', () => { sectorPress=null; finishProgressDrag(null, true); finishRingDrag(null, true); setControlHover(null); setRingHover(null); });
+window.addEventListener('blur', () => { resetTrackWheelGesture(); trackPress=null; finishProgressDrag(null, true); finishRingDrag(null, true); setControlHover(null); setRingHover(null); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { finishProgressDrag(null, true); finishRingDrag(null, true); }
+  if (document.hidden) { resetTrackWheelGesture(); trackPress=null; finishProgressDrag(null, true); finishRingDrag(null, true); }
 });
 function seekAudio(seconds){
   if(loadedIndex!==selectedIndex||!Number.isFinite(audio.duration))return;
@@ -973,7 +1047,7 @@ function beginProgressDrag(event,point){
   event.stopImmediatePropagation();
   try{scene.setPointerCapture(event.pointerId);}catch{}
   scene.classList.add('is-progress-dragging');
-  wheelAccum=0;
+  resetTrackWheelGesture();
   if(kind==='volume')setVolume(fraction);else seekProgress(fraction);
   return true;
 }
@@ -996,7 +1070,7 @@ function finishProgressDrag(event,cancelled=false){
   scene.classList.remove('is-progress-dragging');
   if(event?.cancelable)event.preventDefault();
   ringClickToSuppress={pointerId:drag.pointerId,until:performance.now()+500};
-  wheelAccum=0;
+  resetTrackWheelGesture();
   try{if(scene.hasPointerCapture(drag.pointerId))scene.releasePointerCapture(drag.pointerId);}catch{}
   restoreHoverAfterDrag(event,cancelled);
 }
@@ -1009,14 +1083,6 @@ scene.addEventListener('click',event=>{
     if(control.kind==='volume')setVolume(control.fraction);else seekProgress(control.fraction);
     return;
   }
-  const press=sectorPress;
-  sectorPress=null;
-  if(!press||press.side!==activeSide||trackAreaAt(point,event.target)!=='sector')return;
-  if(event.pointerId!==undefined&&event.pointerId!==press.pointerId)return;
-  const index=trackAtAngle(point.angle,sideIndices());
-  if(index===null)return;
-  event.preventDefault();event.stopImmediatePropagation();
-  selectTrack(index);
 },{capture:true});
 document.getElementById('player').addEventListener('wheel',event=>{
   // Shift оставляет прокрутку страницы; Ctrl — штатное масштабирование браузера.
@@ -1027,20 +1093,15 @@ document.getElementById('player').addEventListener('wheel',event=>{
   if(!delta)return;
   const point=pointOnRing(event),inside=point.radius<=viewport.centerR;
   event.preventDefault();
+  const now=performance.now();
   if(inside){
-    wheelAccum=0;
+    trackWheelStep(event,delta,now,true);
     if(isInVolumeSector(point,viewport.centerR))setVolume(currentVolume()-delta/2000);
     else seekAudio(delta/100*params.seekStepMs/1000);
     return;
   }
-  const now=performance.now();
-  // Отсекаем мелкие импульсы колеса независимо от фазы поворота и букв.
-  if(now-wheelStamp>180||wheelAccum*delta<0)wheelAccum=0;
-  wheelStamp=now;wheelAccum+=delta;
-  const direction=Math.sign(wheelAccum);
-  const repeating=trackWheelDirection===0||trackWheelDirection===direction;
-  if(Math.abs(wheelAccum)<params.wheelThreshold||(repeating&&now-trackWheelAt<params.trackWheelMs))return;
-  wheelAccum=0;trackWheelAt=now;trackWheelDirection=direction;
+  const direction=trackWheelStep(event,delta,now);
+  if(!direction)return;
   selectTrack((selectedIndex+direction+tracks.length)%tracks.length,{fromWheel:true});
 },{passive:false});
 document.addEventListener('visibilitychange',()=>{lastTime=0;invalidate();});
@@ -1231,6 +1292,7 @@ function detailPhase(now=performance.now()){
   if(!detailTween)return 1;
   const linear=Math.max(0,Math.min(1,(now-detailTween.start)/detailTween.duration));
   if(linear>=1)return 1;
+  if(detailTween.sideSync&&detailTween.ease==='степенная')return smoothStep(linear);
   return Math.max(0,Math.min(1,evaluateEase(detailTween.ease,detailTween.bez,linear)));
 }
 function displayedDetailRows(now=performance.now()){
@@ -1254,7 +1316,10 @@ function activeTitleWidth(size,face){
 }
 function beginDetailTransition(before,beforeTitle,fromWheel=false){
   const after=detailRows();
-  const duration=reducedMotion.matches?0:fromWheel?params.wheelChaseMs:params.chaseMs;
+  // При скролле знаки используют часы и замедление уже начатого поворота.
+  // Старый wheelChaseMs оставлен только для совместимости сохранённых настроек.
+  const clock=fromWheel?(turn||sideTween):null;
+  const duration=reducedMotion.matches?0:fromWheel?(clock?.duration??0):params.chaseMs;
   const cycles=fromWheel?0:params.chaseCycles;
   const previous=detailTween,phase=detailPhase();
   const retarget=(from,to,oldPlan,face)=>{
@@ -1268,7 +1333,10 @@ function beginDetailTransition(before,beforeTitle,fromWheel=false){
   detailTween=duration>0?{
     rows:after.map((value,index)=>retarget(before[index],value,previous?.rows[index],index?params.titleFace:params.metadataFace)),
     title:retarget(beforeTitle,tracks[selectedIndex].title,previous?.title,params.titleFace),
-    start:performance.now(),duration,ease:params.chaseEase,bez:params.chaseBez.slice()
+    start:clock?.start??performance.now(),duration,
+    ease:clock?.ease??params.chaseEase,
+    bez:clock?(clock===turn?params.turnBez.slice():[.42,0,.58,1]):params.chaseBez.slice(),
+    sideSync:!!clock&&clock===sideTween
   }:null;
   invalidate();
 }
@@ -1764,17 +1832,20 @@ loadFonts().catch(()=>{});
   const DEFAULTS = Object.freeze({
     "imageVisible": true,
     "playerVisible": true,
+    "backgroundVersion": "v3",
     "mode": "audio",
     "pointRayLength": 600,
     "rayBrightness": 500,
     "rayWidth": 2,
     "scale": 173.3,
-    "opacity": 50,
+    "opacity": 40,
     "cornerRadius": 0,
     "edgeSoftness": 30,
     "depth": 125,
     "cloudThickness": 0,
-    "breathStrength": 205,
+    "idleStrength": 4,
+    "idleSpeed": 2,
+    "breathStrength": 585,
     "breathSpeed": 1,
     "breathRadius": 690,
     "density": 400,
@@ -1816,6 +1887,11 @@ loadFonts().catch(()=>{});
   const STORAGE_KEY='player-color-depth-image-v1';
   const resetDefaults={...DEFAULTS};
   const settings={...DEFAULTS};
+  const BACKGROUNDS = Object.freeze({
+    v1:{image:'./assets/pigment-water-ice-v6.png',depth:'./assets/pigment-water-depth-v1.png'},
+    v2:{image:'./assets/pigment-graphite-red-v2.png',depth:'./assets/pigment-water-depth-v1.png'},
+    v3:{image:'./assets/gogo-penguin-photo-red-v3.png',depth:'./assets/gogo-penguin-photo-depth-v3.png'}
+  });
   const COLOR_LINKS=[
     ['musicRed','Красный'],['musicOrange','Оранжевый'],['musicYellow','Жёлтый'],['musicGreen','Зелёный'],
     ['musicCyan','Голубой / бирюзовый'],['musicBlue','Синий'],['musicViolet','Фиолетовый / розовый'],['musicNeutral','Белый / серый']
@@ -1827,6 +1903,7 @@ loadFonts().catch(()=>{});
   const fields=[
     ['imageVisible','Картинка','двоичное',{podpisi:['Показать картинку','Скрыть картинку']}],
     ['playerVisible','Плеер','двоичное',{podpisi:['Показать плеер','Скрыть плеер']}],
+    ['backgroundVersion','Фон','выбор',{organ:'select',iz:[['v1','v1 · Синий и бирюзовый'],['v2','v2 · Графит и красный'],['v3','v3 · Фото группы']]}],
     ['mode','Режим','выбор',{organ:'select',iz:[['audio','По музыке'],['flat','Плоскость'],['volume','Объём']]}],
     ['scale','Размер','сила',{ot0:20,do:400,shag:.1}],
     ['opacity','Непрозрачность','сила',{ot0:0,do:100,shag:1}],
@@ -1844,6 +1921,8 @@ loadFonts().catch(()=>{});
     ['sphere','Сворачивание в шар','сила',{ot0:0,do:100,shag:1}],
     ['yaw','Поворот','угол',{organ:'слайдер',ot0:-180,do:180,shag:1}],
     ['pitch','Наклон','угол',{organ:'слайдер',ot0:-70,do:70,shag:1}],
+    ['idleStrength','Размах движения','длина',{ot0:0,do:80,shag:.5}],
+    ['idleSpeed','Скорость движения','сила',{ot0:0,do:5,shag:.1,edinica:'×'}],
     ['breathStrength','Сила дыхания','длина',{ot0:0,do:1000,shag:5}],
     ['breathSpeed','Скорость дыхания','сила',{ot0:0,do:5,shag:.1,edinica:'×'}],
     ['breathRadius','Радиус дыхания','длина',{ot0:0,do:800,shag:5}],
@@ -1952,7 +2031,7 @@ loadFonts().catch(()=>{});
     motions:Array.from({length:8},()=>({value:0,velocity:0}))
   };
   let rotationOffset=0,rotationTrack=null;
-  let musicTime=0,pausedSeek=false;
+  let musicTime=0,idleTime=0,pausedSeek=false;
   const rotationMotion={value:0,velocity:0};
   const breathMotion={value:0,velocity:0};
   const yawMotion={value:settings.yaw*Math.PI/180,velocity:0},pitchMotion={value:settings.pitch*Math.PI/180,velocity:0};
@@ -1998,7 +2077,8 @@ loadFonts().catch(()=>{});
   }
   function updateSetting(key){
     clearResetUndo();
-    if(['density','cornerRadius','edgeSoftness'].includes(key))rebuildPoints();
+    if(key==='backgroundVersion')loadSelectedBackground();
+    else if(['density','cornerRadius','edgeSoftness'].includes(key))rebuildPoints();
     applyVisibility();
     save();
     if(saveStatus)saveStatus.textContent='';
@@ -2035,7 +2115,7 @@ loadFonts().catch(()=>{});
       uniform float u_pointerStrength,u_pointerRadius,u_pointerMix;
       uniform float u_scale,u_depth,u_thickness,u_form,u_sphere,u_time,u_sound,u_size,u_fit,u_roll,u_breath,u_breathRadius;
       uniform float u_bands[8];
-      uniform float u_pointRayLength;
+      uniform float u_pointRayLength,u_idleTime,u_idleStrength;
       uniform mediump float u_rayWidth;
       uniform mediump float u_particleGlow;
       uniform mediump float u_glowRadius,u_glowPass;
@@ -2061,6 +2141,11 @@ loadFonts().catch(()=>{});
         xy=vec2(xy.x*cos(u_roll)-xy.y*sin(u_roll),xy.x*sin(u_roll)+xy.y*cos(u_roll));
         return vec3(xy/perspectiveAt(vec3(0.0,0.0,z)),z);
       }
+      vec3 idleFlow(float seed){
+        vec3 phase=fract(vec3(seed,seed*7.13,seed*13.71))*6.2831853;
+        vec3 rate=vec3(0.45,0.37,0.29)+fract(vec3(seed*3.17,seed*5.73,seed*9.41))*0.35;
+        return sin(phase+u_idleTime*rate)*0.68+sin(phase.yzx*1.73-u_idleTime*rate.zxy*1.37)*0.32;
+      }
       void main(){
         float energy=0.0;
         for(int i=0;i<8;i++){if(abs(a_band-float(i))<0.5)energy=u_bands[i];}
@@ -2080,6 +2165,12 @@ loadFonts().catch(()=>{});
         float localBreath=1.0-smoothstep(0.0,max(0.001,u_breathRadius),length(restScreen-u_pointer));
         float nearDepth=clamp(a_position.z*0.5+0.5,0.0,1.0);
         p.z+=u_breath*localBreath*nearDepth*nearDepth;
+        float seed=fract(sin(dot(a_position.xy,vec2(127.1,311.7)))*43758.5453);
+        // У каждой частицы своя непрерывная траектория вокруг исходного места.
+        // Размах в экранных пикселях не растёт вместе с увеличением картинки.
+        vec3 flow=idleFlow(seed);
+        float idleScale=u_idleStrength/max(0.0001,u_fit*perspectiveAt(turnPoint(p)));
+        p+=vec3(flow.xy,flow.z*u_form*1.6)*idleScale;
         vec3 base=turnPoint(p);
         vec2 anchorScreen=projectPoint(base);
         // Отступ от курсора двигает основание в его плоскости глубины.
@@ -2105,7 +2196,6 @@ loadFonts().catch(()=>{});
         vec3 start=base-offset,tip=base+offset;
         float perspective=perspectiveAt(base),startPerspective=perspectiveAt(start),tipPerspective=perspectiveAt(tip);
         vec2 screen=projectPoint(start),end=projectPoint(tip);
-        float seed=fract(sin(dot(a_position.xy,vec2(127.1,311.7)))*43758.5453);
         float diameter=u_size*(0.75+0.5*seed)*perspective;
         float extension=length(end-screen);
         vec2 direction=extension>0.0001?(end-screen)/extension:vec2(1.0,0.0);
@@ -2188,7 +2278,7 @@ loadFonts().catch(()=>{});
     cornerBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cornerBuffer);gl.bufferData(gl.ARRAY_BUFFER,QUAD_CORNERS,gl.STATIC_DRAW);
     locations={};
     for(const name of ['position','color','band','opacity','volume','corner'])locations[name]=gl.getAttribLocation(program,'a_'+name);
-    for(const name of ['view','angles','origin','pointer','pointerStrength','pointerRadius','pointerMix','scale','depth','thickness','form','sphere','time','sound','size','ratio','fit','roll','pointRayLength','particleGlow','rayBrightness','rayWidth','breath','breathRadius','glowPass','glowRadius'])
+    for(const name of ['view','angles','origin','pointer','pointerStrength','pointerRadius','pointerMix','scale','depth','thickness','form','sphere','time','sound','size','ratio','fit','roll','pointRayLength','particleGlow','rayBrightness','rayWidth','breath','breathRadius','glowPass','glowRadius','idleTime','idleStrength'])
       locations[name]=gl.getUniformLocation(program,'u_'+name);
     locations.bands=gl.getUniformLocation(program,'u_bands[0]');
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -2197,7 +2287,7 @@ loadFonts().catch(()=>{});
   }
   function colorGroupFor(hue,saturation){
     if(saturation<.08)return 7;
-    if(hue<15||hue>=345)return 0;
+    if(hue<15||hue>=330)return 0;
     if(hue<45)return 1;
     if(hue<85)return 2;
     if(hue<160)return 3;
@@ -2308,7 +2398,7 @@ loadFonts().catch(()=>{});
     }
     return expanded;
   }
-  function loadImage(url,revoke=false,depthUrl=null){
+  function loadImage(url,revoke=false,depthUrl=null,variant=null){
     const revision=++imageRevision;
     const next=new Image();
     let nextDepth=null,colorReady=false,mapReady=!depthUrl,mapFailed=false;
@@ -2318,6 +2408,7 @@ loadFonts().catch(()=>{});
       image=next;depthImage=nextDepth;aspect=image.naturalWidth/image.naturalHeight;sourceReady=true;failed=false;
       clearBreath(true);
       canvas.dataset.depthMap=depthImage?'ready':'none';
+      canvas.dataset.backgroundVersion=variant||'custom';
       notice.textContent=mapFailed?'Карта глубины не загрузилась. Картинка доступна без локального рельефа.':'';
       try{rebuildPoints();}catch(error){reportError('Не удалось прочитать изображение. Попробуй другой файл.');}
     }
@@ -2336,6 +2427,11 @@ loadFonts().catch(()=>{});
       map.onerror=()=>{mapFailed=true;mapReady=true;commit();};
       map.src=depthUrl;
     }
+  }
+  function loadSelectedBackground(){
+    const key=Object.hasOwn(BACKGROUNDS,settings.backgroundVersion)?settings.backgroundVersion:'v1';
+    const preset=BACKGROUNDS[key];
+    loadImage(preset.image,false,preset.depth,key);
   }
   function projectionBounds(scale,angle,roll,pitch){
     const key=[scale,settings.depth,settings.cloudThickness,settings.sphere,form,angle,pitch,roll].join(',');
@@ -2417,6 +2513,12 @@ loadFonts().catch(()=>{});
     const depth=followMotion(breathMotion,target,dt,duration);
     return {depth,moving:Math.abs(target-depth)>.0001||Math.abs(breathMotion.velocity)>.0001};
   }
+  function advanceIdle(dt){
+    const enabled=!reducedMotion.matches&&settings.imageVisible&&settings.opacity>0;
+    const moving=enabled&&settings.idleStrength>0&&settings.idleSpeed>0;
+    if(moving)idleTime+=dt*settings.idleSpeed;
+    return {time:idleTime,strength:enabled?settings.idleStrength:0,moving};
+  }
   function drawParticleQuads(){
     if(instancing)instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,6,vertexCount);
     else gl.drawArrays(gl.TRIANGLES,0,vertexCount*6);
@@ -2434,7 +2536,7 @@ loadFonts().catch(()=>{});
     form+=(targetForm-form)*follow;
     if(Math.abs(targetForm-form)<.001)form=targetForm;
     const audioFrame=advanceAudioFrame(state,dt),{roll}=audioFrame;
-    const breath=advanceBreath(dt);
+    const breath=advanceBreath(dt),idle=advanceIdle(dt);
     canvas.dataset.breathDepth=breath.depth.toFixed(2);
     const geometry=api.getGeometry();
     const ringTarget=settings.playerVisible?(geometry.rotation||0):0;
@@ -2498,6 +2600,7 @@ loadFonts().catch(()=>{});
     for(const [key,value] of Object.entries({
       scale,fit,roll,depth:settings.depth,thickness:settings.cloudThickness,form,sphere:settings.sphere/100,time:musicTime,
       sound:settings.sound,size:settings.pointSize,ratio:pixelRatio,breath:breath.depth,breathRadius:settings.breathRadius,
+      idleTime:idle.time,idleStrength:idle.strength,
       pointRayLength:settings.pointRayLength,particleGlow:settings.particleGlow/100,glowRadius:settings.particleGlowRadius,rayBrightness:settings.rayBrightness/100,rayWidth:settings.rayWidth,
       pointerStrength:settings.cursorStrength,pointerRadius:settings.cursorRadius,pointerMix
     }))gl.uniform1f(locations[key],value);
@@ -2516,7 +2619,7 @@ loadFonts().catch(()=>{});
       Math.abs(fitTarget-fit)>.0001||Math.abs(framing.fit.velocity)>.0001||
       Math.abs(bounds.x-originX)>.0001||Math.abs(framing.x.velocity)>.0001||
       Math.abs(bounds.y-originY)>.0001||Math.abs(framing.y.velocity)>.0001;
-    if(state.playing||audioFrame.moving||moving||pointerMoving||parallaxMoving||breath.moving)requestFrame();
+    if(state.playing||audioFrame.moving||moving||pointerMoving||parallaxMoving||breath.moving||idle.moving)requestFrame();
     else lastTime=0;
   }
   function clearCursor(){
@@ -2615,6 +2718,7 @@ loadFonts().catch(()=>{});
 
   function attachPanel(playerPanel){
     const oldGears=new Set(document.querySelectorAll('.st-gear'));
+    const idleStart=fields.findIndex(field=>field[0]==='idleStrength');
     const breathStart=fields.findIndex(field=>field[0]==='breathStrength');
     const rotationStart=fields.findIndex(field=>field[0]==='turns');
     const cursorStart=fields.findIndex(field=>field[0]==='cursorStrength');
@@ -2624,7 +2728,8 @@ loadFonts().catch(()=>{});
       storageKey:STORAGE_KEY,params:settings,defaults:resetDefaults,
       zakon:[
         ['h','Слои'],...fields.slice(0,2),
-        ['h','Картинка'],...fields.slice(2,breathStart).filter(([key])=>key!=='particleGlowRadius'),
+        ['h','Картинка'],...fields.slice(2,idleStart).filter(([key])=>key!=='particleGlowRadius'),
+        ['h','Движение в покое'],...fields.slice(idleStart,breathStart),
         ['h','Дыхание объёма'],...fields.slice(breathStart,rotationStart),
         ['h','Вращение'],...fields.slice(rotationStart,cursorStart),
         ['h','Курсор'],...fields.slice(cursorStart,soundStart),
@@ -2632,6 +2737,9 @@ loadFonts().catch(()=>{});
         ['h','Музыка → цвет'],...fields.slice(colorStart)
       ],
       desc:{
+        backgroundVersion:'v1 — исходное сине-бирюзовое облако. v2 — графит, дымчатый серый и красный из чата «студент основы». v3 — чёрно-белый портрет группы с красной надписью. Меняется картинка с её картой глубины; настройки эффекта и воспроизведение сохраняются.',
+        idleStrength:'Размах спокойных отклонений частиц вокруг своих мест, примерно в экранных пикселях. У каждой частицы своя траектория, включая глубину. Работает на паузе и вместе с музыкой. Ноль полностью отключает движение.',
+        idleSpeed:'Скорость самостоятельного движения частиц. 1× — медленное плавание; больше — быстрее. Ноль останавливает движение в текущей позиции. Не зависит от темпа музыки.',
         opacity:'Непрозрачность всей картинки. 0% — невидимая, 100% — полностью видимая.',
         cursorStrength:'Насколько далеко точки расступаются от курсора, в экранных пикселях. Ноль отключает эффект.',
         cursorRadius:'Радиус области отталкивания вокруг курсора, в экранных пикселях.',
@@ -2667,7 +2775,7 @@ loadFonts().catch(()=>{});
         rotationLag:'Время плавного приближения к новой позиции после перемотки, в миллисекундах. Ноль связывает изображение с прогрессом напрямую.'
       },
       onChange(key){
-        if(key==='__reset'||key==='__vozvrat'){clearResetUndo();rebuildPoints();applyVisibility();save();requestFrame();}
+        if(key==='__reset'||key==='__vozvrat'){clearResetUndo();loadSelectedBackground();rebuildPoints();applyVisibility();save();requestFrame();}
         else updateSetting(key);
       }
     });
@@ -2698,7 +2806,9 @@ loadFonts().catch(()=>{});
       snapshot:()=>({image:{...settings},player:playerSettings.snapshot()}),
       defaults:()=>({image:{...resetDefaults},player:{...playerSettings.defaults}}),
       apply(values){
+        const previousBackground=settings.backgroundVersion;
         playerSettings.applyValues(values.player);Object.assign(settings,values.image);
+        if(previousBackground!==settings.backgroundVersion)loadSelectedBackground();
         clearCursor();rebuildPoints();applyVisibility();imagePanel.obnovit();requestFrame();
       },
       persist(values){const imageStored=save(),playerStored=playerSettings.saveBrowser(values.player);return imageStored&&playerStored;},
@@ -2751,7 +2861,7 @@ loadFonts().catch(()=>{});
   }
   window.ImageStand={settings,defaults:resetDefaults,attachPanel,loadImage};
   applyVisibility();
-  try{initialize();loadImage('./assets/pigment-water-ice-v6.png',false,'./assets/pigment-water-depth-v1.png');}catch(error){reportError(error.message);}
+  try{initialize();loadSelectedBackground();}catch(error){reportError(error.message);}
 })();
 </script>
 <script>
@@ -2830,7 +2940,6 @@ loadFonts().catch(()=>{});
     ['g','Смена трека и стороны'],
     ['sideMs','Длительность','время',{ot0:0,do:4000,shag:10}],
     ['sideEase','Движение','выбор',{organ:'select',iz:[['равномерная','Равномерно'],['степенная','С замедлением'],['bezier','Безье · плавно']]}],
-    ['wheelChaseMs','Перебор при скролле','время',{ot0:0,do:650,shag:25}],
     ['g','Плей / пауза'],
     ['playCircleDiameter','Диаметр круга','размер',{ot0:44,do:2000,shag:1}],
     ['playButtonSize','Размер значка','длина',{ot0:12,do:160,shag:1}],
@@ -2858,9 +2967,8 @@ loadFonts().catch(()=>{});
     titleSize:'Основной текст: номера треков, активное название, группа, альбом и текущий таймер. Кегль в пикселях; оси строк проходят по базовым линиям.',
     titleFace:'Начертание основного текста Helvetica Neue. Полосы пересчитываются по размерам букв.',
     metadataSize:'Дополнительный текст: неактивные названия и неподвижные отметки времени на альбоме. Кегль в пикселях.',
-    sideMs:'Длительность движения в миллисекундах. При смене стороны номера и метки времени плавно сменяются по кругу. При 0 смена мгновенная.',
+    sideMs:'Длительность поворота при смене трека кликом, перетаскиванием или колесом и перехода между A и B, в миллисекундах. Значение применяется целиком, без скрытого ограничения скорости скролла. Ноль делает движение мгновенным. При скролле перебор знаков использует те же начало, длительность и замедление, что и поворот кольца. Следующий шаг доступен сразу.',
     sideEase:'Равномерно — постоянная скорость. С замедлением и Безье смягчают остановку. При смене стороны оба режима также смягчают старт.',
-    wheelChaseMs:'Как долго перебираются знаки при смене трека колесом. Следующий шаг можно сделать до конца перебора. Ноль отключает эффект при скролле.',
     creditSize:'Кегль строки авторов, даты и типа релиза в пикселях. Размер остальных надписей не меняется; кольцо пересчитывается по этой строке.',
     creditFace:'Отдельное начертание Helvetica Neue для авторства, даты и типа релиза.',
     albumSize:'Общий кегль названия альбома и надписей side a и side b в пикселях.',
