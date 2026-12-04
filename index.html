@@ -1,7 +1,10 @@
 <!doctype html>
 <!--
 ЗАКОН СТЕНДА
-Цвет задаёт глубину точек; лучики растут в обе стороны от закреплённых точек и затухают на обоих концах.
+Отдельная карта задаёт рельеф пигмента в воде: передний бирюзовый клуб ближе молочных складок и дальних струй.
+Наведение локально раскрывает объём вокруг курсора; ближние части сильнее дальних. Уход плавно возвращает его.
+Лучики растут в обе стороны от закреплённых точек и затухают на обоих концах.
+Свечение складывается вокруг частиц отдельным слоем; ручка задаёт его силу от чётких точек до световых ореолов.
 Картинка и плеер включаются независимо. Параметры картинки живут в отдельной панели.
 Точки расступаются от курсора и плавно возвращаются; сила, радиус и возврат задаются в панели.
 Когда плеер скрыт, драг вращает картинку даже на паузе, колесо плавно меняет её размер.
@@ -169,9 +172,9 @@ const DEFAULTS = Object.freeze({
   discScale:.88, ringScale:1, centerX:.50, centerY:.51, titleRadius:.80, titleSeparation:.5, bottomLabelRadius:.56, coverScale:2, metadataGap:.078, centerRadius:.26,
   // Текущие параметры панели — эталон стенда.
   // Эти умолчания применяются и при первом открытии в другом браузере.
-  titleSize:24, metadataSize:16, creditSize:24, titleFace:'medium', metadataFace:'light',creditFace:'medium',
-  albumSize:24,albumFace:'medium',
-  sideMs:300,sideEase:'степенная',
+  titleSize:24, metadataSize:16, creditSize:24, titleFace:"medium", metadataFace:"light",creditFace:"medium",
+  albumSize:24,albumFace:"medium",
+  sideMs:300,sideEase:"степенная",
   turnMs:650, easePower:3, revealMs:180,
   chaseCycles:1,chaseMs:650,wheelChaseMs:300,chaseEase:'равномерная',chaseBez:[0,0,1,1],
   playCircleDiameter:328,playButtonSize:20,
@@ -179,10 +182,11 @@ const DEFAULTS = Object.freeze({
   dragGain:1,dragThreshold:6,
   turnEase:'степенная', turnBez:[.22,.61,.36,1], revealEase:'равномерная', revealBez:[0,0,1,1],
   background:'#0c0c0e', textColor:'#ffffff', numberColor:'#ffffff', titleColor:'#ffffff', metadataColor:'#ffffff',
-  albumColor:'#ffffff', controlColor:'#ffffff', progressColor:'#ffffff', progressTrackColor:'#666666', progressDivisions:10, inactiveOpacityPercent:INACTIVE_TRACK_OPACITY*100,
+  albumColor:'#ffffff', controlColor:'#ffffff', progressColor:'#ffffff', progressTrackColor:'#666666', progressDivisions:10, inactiveOpacityPercent:65,
   seekStepMs:1000,trackWheelMs:100,wheelThreshold:40,
   schemeVisible:true,schemeFill:0,schemeStrokeOpacity:.35,schemeStroke:0,ringBoundaries:false,
   waveHeight:18,waveLength:100,
+  activeStampOpacityPercent:100,progressTrackOpacityPercent:38,sectorOpacityPercent:100,waveOpacityPercent:100,ringBoundaryOpacityPercent:35,
   gapProgressTimer:50,gapTimerAlbum:0,gapAlbumCredits:0,
   gapCreditsTitles:0,gapTitlesStamps:50,gapStampsNumbers:0,
   band:'GoGo Penguin', album:'v2.0'
@@ -253,7 +257,12 @@ const SCHEMA = [
     {key:'albumColor',label:'Альбом и группа',type:'color'},{key:'controlColor',label:'Плей / пауза',type:'color'},
     {key:'progressColor',label:'Пройденный путь',type:'color'},
     {key:'progressTrackColor',label:'Шкала прогресса',type:'color'},
-    {key:'inactiveOpacityPercent',label:'Непрозрачность неактивных',type:'range',min:0,max:100,step:1,unit:'%'}
+    {key:'inactiveOpacityPercent',label:'Непрозрачность неактивных',type:'range',min:0,max:100,step:1,unit:'%'},
+    {key:'activeStampOpacityPercent',label:'Метка активного трека',type:'range',min:0,max:100,step:1,unit:'%'},
+    {key:'progressTrackOpacityPercent',label:'Незаполненные дуги',type:'range',min:0,max:100,step:1,unit:'%'},
+    {key:'sectorOpacityPercent',label:'Подсветка сектора',type:'range',min:0,max:100,step:1,unit:'%'},
+    {key:'waveOpacityPercent',label:'Волны',type:'range',min:0,max:100,step:1,unit:'%'},
+    {key:'ringBoundaryOpacityPercent',label:'Границы колец',type:'range',min:0,max:100,step:1,unit:'%'}
   ]}
 ];
 // Основные десять треков, без бонусов Deluxe:
@@ -328,6 +337,7 @@ try{
   const saved=JSON.parse(raw||'null');
   if(saved&&[1,2,3,4,5,6,7,8,9,10].includes(saved.version)){
     Object.entries(saved.params||{}).forEach(([k,v])=>{const valid=validateParam(k,v);if(valid!==undefined)params[k]=valid;});
+    if(!Object.hasOwn(saved.params||{},'ringBoundaryOpacityPercent'))params.ringBoundaryOpacityPercent=params.schemeStrokeOpacity*100;
     // При первом появлении эффекта берём уже выбранное время поворота.
     // После настройки перебор хранит собственную длительность независимо.
     if(!Object.hasOwn(saved.params||{},'chaseMs'))params.chaseMs=params.turnMs;
@@ -1489,7 +1499,7 @@ function draw(now=performance.now()){
   }
     // Обводки после всех заливок: соседняя полоса не закрывает половину стыка.
   if(params.ringBoundaries){
-    const stroke=[1,1,1,params.schemeStrokeOpacity];
+    const stroke=[1,1,1,params.ringBoundaryOpacityPercent/100];
     [...new Set(bands.flatMap(band=>[band.inner,band.outer]))].forEach(radius=>{
       if(radius>0)arc(cx,cy,radius,0,TAU,1,stroke);
     });
@@ -1510,7 +1520,7 @@ function draw(now=performance.now()){
       const angle=slot*TAU/layer.indices.length+layer.rotation-Math.PI/2;
       const sine=Math.sin(angle),flip=sine>TRACK_FLIP_LINE;
       const stampR=flip?stampEntries[i].flipR:stampEntries[i].normalR;
-      const color=trackTextColor(params.metadataColor,i===layer.selected?.9:inactiveOpacity,i);
+      const color=trackTextColor(params.metadataColor,i===layer.selected?params.activeStampOpacityPercent/100:inactiveOpacity,i);
       color[3]*=layer.opacity*sideFacingOpacity(sine,layer.facingBlend);
       arcText(timeLabel(ALBUM_OFFSETS[i]),cx,cy,stampR,angle,metadataSize,color,Infinity,flip,params.metadataFace);
     });
@@ -1541,7 +1551,7 @@ function draw(now=performance.now()){
     const grip=ringGripPhases[i];
     if(grip>0){
       arc(cx,cy,gripRadius,angle-gripHalfAngle,angle+gripHalfAngle,
-        .75+.75*grip,rgba(params.numberColor,.58*grip));
+        .75+.75*grip,rgba(params.numberColor,params.sectorOpacityPercent/100*grip));
     }
   }
   for(let slot=0;slot<visible.length;slot++){
@@ -1574,19 +1584,19 @@ function draw(now=performance.now()){
   const drawCover=SHOW_ALBUM_COVER&&coverReady;
   if(drawCover)quad(cx,cy+coverR,coverW,coverH,0,[1,1,1,1],coverUV,2);
   const fraction=Math.max(0,Math.min(1,elapsed/durationFor(selectedIndex)));
-  const {start,sweep}=controlArc('timeline'),end=start+sweep,trackColor=rgba(params.progressColor,.25),filledColor=rgba(params.progressColor);
+  const {start,sweep}=controlArc('timeline'),end=start+sweep,trackColor=rgba(params.progressColor,params.progressTrackOpacityPercent/100),filledColor=rgba(params.progressColor);
   const hoverWidthGain=2.5;
   const timelineWidth=5+hoverWidthGain*timelineHoverPhase;
   arc(cx,cy,centerR,start,end,timelineWidth,trackColor);
   if(fraction>0){
     const tip=start+fraction*sweep,waveLength=Math.min(params.waveLength,centerR*fraction*sweep);
     arc(cx,cy,centerR,start,tip,timelineWidth,filledColor);
-    if(musicPulse>0&&musicSpectrum&&waveLength>0&&params.waveHeight>0){
+    if(musicPulse>0&&musicSpectrum&&waveLength>0&&params.waveHeight>0&&params.waveOpacityPercent>0){
       // Три тонкие дуги расходятся в обе стороны, постепенно растворяясь.
       const span=waveLength/centerR,segments=Math.max(12,Math.ceil(waveLength/2));
       for(let wave=0;wave<3;wave++){
         const age=(elapsed*.8+wave/3)%1,offset=3+age*params.waveHeight;
-        const opacity=musicPulse*(1-age)**1.4;
+        const opacity=params.waveOpacityPercent/100*musicPulse*(1-age)**1.4;
         for(const direction of [-1,1]){
           const radius=Math.max(1,centerR+direction*offset);
           for(let i=0;i<segments;i++){
@@ -1755,27 +1765,31 @@ loadFonts().catch(()=>{});
     "imageVisible": true,
     "playerVisible": true,
     "mode": "audio",
-    "pointRayLength": 300,
+    "pointRayLength": 600,
     "rayBrightness": 500,
-    "rayWidth": 3,
-    "scale": 300,
-    "opacity": 40,
+    "rayWidth": 2,
+    "scale": 173.3,
+    "opacity": 50,
     "cornerRadius": 0,
     "edgeSoftness": 30,
-    "depth": 300,
+    "depth": 125,
     "cloudThickness": 0,
-    "density": 350,
-    "pointSize": 1.5,
-    "particleGlow": 35,
+    "breathStrength": 205,
+    "breathSpeed": 1,
+    "breathRadius": 690,
+    "density": 400,
+    "pointSize": 2,
+    "particleGlow": 100,
+    "particleGlowRadius": 0,
     "sphere": 0,
-    "yaw": 75,
-    "pitch": 0,
+    "yaw": 59,
+    "pitch": -15,
     "turns": 1,
-    "spin3D": 4,
+    "spin3D": 0,
     "rotationLag": 900,
-    "parallax": 3,
+    "parallax": 8,
     "parallaxMs": 350,
-    "cursorStrength": 108,
+    "cursorStrength": 157,
     "cursorRadius": 470,
     "cursorReturn": 400,
     "sound": 45,
@@ -1823,12 +1837,16 @@ loadFonts().catch(()=>{});
     ['density','Частиц по ширине','счёт',{ot0:80,do:640,shag:10}],
     ['pointSize','Размер частиц','длина',{ot0:.5,do:8,shag:.1}],
     ['particleGlow','Свечение частиц','сила',{ot0:0,do:100,shag:5}],
+    ['particleGlowRadius','Радиус ореола','длина',{ot0:0,do:20,shag:.5}],
     ['pointRayLength','Длина лучиков из точек','длина',{ot0:0,do:600,shag:5}],
     ['rayBrightness','Яркость лучей','сила',{ot0:0,do:500,shag:5}],
     ['rayWidth','Толщина лучей','длина',{ot0:0,do:12,shag:.1}],
     ['sphere','Сворачивание в шар','сила',{ot0:0,do:100,shag:1}],
     ['yaw','Поворот','угол',{organ:'слайдер',ot0:-180,do:180,shag:1}],
     ['pitch','Наклон','угол',{organ:'слайдер',ot0:-70,do:70,shag:1}],
+    ['breathStrength','Сила дыхания','длина',{ot0:0,do:1000,shag:5}],
+    ['breathSpeed','Скорость дыхания','сила',{ot0:0,do:5,shag:.1,edinica:'×'}],
+    ['breathRadius','Радиус дыхания','длина',{ot0:0,do:800,shag:5}],
     ['turns','Оборотов за трек','счёт',{ot0:0,do:12,shag:1}],
     ['spin3D','Размах по осям 3D','угол',{organ:'слайдер',ot0:0,do:70,shag:1}],
     ['rotationLag','Догоняющее движение','порог времени',{ot0:0,do:4000,shag:25}],
@@ -1846,6 +1864,41 @@ loadFonts().catch(()=>{});
       [key+'Gain',label+' — сила','сила',{ot0:0,do:300,shag:5}]
     ])
   ];
+  function createStandSettingsActions({snapshot,defaults,apply,persist,accept}){
+    const element=document.createElement('div');element.className='panel-settings-actions';
+    const saveButton=document.createElement('button');saveButton.type='button';saveButton.className='st-reset player-panel-action';
+    saveButton.textContent='Сохранить настройки';saveButton.title='Сохранить настройки картинки и плеера как умолчания в файле стенда.';
+    const resetButton=document.createElement('button');resetButton.type='button';resetButton.className='st-reset player-panel-action';
+    resetButton.textContent='Сбросить настройки';resetButton.title='Вернуть обе вкладки к значениям из файла стенда. Сброс можно отменить в течение 6 секунд.';
+    const status=document.createElement('p');status.className='player-reference-status';status.setAttribute('role','status');
+    let undo=null,undoTimer=0;
+    function clearUndo(){undo=null;clearTimeout(undoTimer);undoTimer=0;resetButton.textContent='Сбросить настройки';}
+    saveButton.addEventListener('click',async()=>{
+      clearUndo();const values=snapshot(),stored=persist(values);
+      if(location.protocol!=='http:'||!['127.0.0.1','localhost'].includes(location.hostname)){
+        status.textContent=stored?'Настройки обеих вкладок сохранены в этом браузере. Сохранение в файл доступно в локальном стенде.':'Не удалось сохранить настройки. Хранилище браузера недоступно.';return;
+      }
+      saveButton.disabled=true;saveButton.textContent='Сохраняю…';saveButton.setAttribute('aria-busy','true');status.textContent='Сохраняю настройки обеих вкладок в файл стенда…';
+      const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
+      try{
+        const response=await fetch('/__stand/defaults',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings:values}),signal:controller.signal});
+        const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||'Не удалось записать файл.');
+        accept(result.defaults);
+        status.textContent=stored?'Настройки обеих вкладок сохранены в файле стенда и в этом браузере.':'Настройки обеих вкладок сохранены в файле стенда. В браузере сохранить не удалось.';
+      }catch{status.textContent=stored?'В браузере сохранено. Не удалось подтвердить сохранение обеих вкладок в файле стенда.':'Не удалось сохранить настройки. Проверь локальный сервер стенда.';}
+      finally{clearTimeout(timeout);saveButton.disabled=false;saveButton.textContent='Сохранить настройки';saveButton.removeAttribute('aria-busy');}
+    });
+    resetButton.addEventListener('click',()=>{
+      const restoring=undo!==null;
+      if(restoring){const values=undo;clearUndo();apply(values);}
+      else{undo=snapshot();apply(defaults());resetButton.textContent='Отменить сброс';undoTimer=setTimeout(clearUndo,6000);}
+      const stored=persist(snapshot());
+      status.textContent=restoring?'Сброс отменён.':'Настройки картинки и плеера сброшены к значениям из файла стенда.';
+      if(!stored)status.textContent+=' Не удалось сохранить их в браузере.';
+    });
+    element.append(saveButton,resetButton,status);
+    return {element,status,clearUndo};
+  }
   function validValue(key,value){
     if(typeof DEFAULTS[key]==='boolean')return typeof value==='boolean';
     const options=fields.find(field=>field[0]===key)?.[3];
@@ -1878,7 +1931,7 @@ loadFonts().catch(()=>{});
       background:var(--st-card);color:var(--st-text);font:inherit;cursor:pointer}
     .image-panel-heading{padding:4px 24px 0;margin:0;color:var(--st-text);font:500 18px/1.3 var(--st-font)}
     .image-panel-note{padding:8px 24px 12px;margin:0;color:var(--st-text-2);font:11px/1.5 var(--st-font)}
-    .image-panel-save{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 24px 14px}
+    .panel-settings-actions{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 24px 14px}
   `;
   document.head.append(style);
   const canvas=document.getElementById('image-scene');
@@ -1887,7 +1940,7 @@ loadFonts().catch(()=>{});
   const api=window.PlayerStand;
   const audio=document.getElementById('audio');
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-  let image=new Image(),imageRevision=0,aspect=1.5;
+  let image=new Image(),depthImage=null,imageRevision=0,aspect=1.5;
   let gl=null,program=null,buffer=null,cornerBuffer=null,instancing=null,locations=null,vertexCount=0;
   const QUAD_CORNERS=new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]);
   let frame=0,lastTime=0,form=settings.mode==='flat'?0:1,pointerDrag=null;
@@ -1901,6 +1954,7 @@ loadFonts().catch(()=>{});
   let rotationOffset=0,rotationTrack=null;
   let musicTime=0,pausedSeek=false;
   const rotationMotion={value:0,velocity:0};
+  const breathMotion={value:0,velocity:0};
   const yawMotion={value:settings.yaw*Math.PI/180,velocity:0},pitchMotion={value:settings.pitch*Math.PI/180,velocity:0};
   const audioPose={yaw:{value:0,velocity:0},pitch:{value:0,velocity:0}};
   const parallaxMotion={yaw:{value:0,velocity:0},pitch:{value:0,velocity:0}};
@@ -1914,14 +1968,10 @@ loadFonts().catch(()=>{});
     x:{value:NaN,velocity:0},
     y:{value:NaN,velocity:0}
   };
-  let imagePanel=null,saveStatus=null;
-  let resetButton=null,resetSnapshot=null,resetTimer=0;
+  let imagePanel=null,saveStatus=null,sharedActions=null;
   let sourceReady=false,contextLost=false,failed=false,dragMoved=false;
 
-  function clearResetUndo(){
-    resetSnapshot=null;clearTimeout(resetTimer);resetTimer=0;
-    if(resetButton)resetButton.textContent='Сбросить настройки';
-  }
+  function clearResetUndo(){sharedActions?.clearUndo();}
 
   function save(){
     try{
@@ -1935,7 +1985,7 @@ loadFonts().catch(()=>{});
     canvas.hidden=!settings.imageVisible;
     canvas.style.display=settings.imageVisible?'block':'none';
     canvas.style.opacity=settings.opacity/100;
-    if(!settings.imageVisible)clearCursor();
+    if(!settings.imageVisible){clearCursor();clearBreath(true);}
     canvas.classList.toggle('is-image-interactive',!settings.playerVisible);
     canvas.setAttribute('aria-label',settings.playerVisible?'Изображение из точек, вытягивающихся от музыки.':
       'Картинка. Перетаскивание вращает, колесо приближает и отдаляет.');
@@ -1983,16 +2033,19 @@ loadFonts().catch(()=>{});
       uniform vec2 u_angles,u_origin;
       uniform vec2 u_pointer;
       uniform float u_pointerStrength,u_pointerRadius,u_pointerMix;
-      uniform float u_scale,u_depth,u_thickness,u_form,u_sphere,u_time,u_sound,u_size,u_fit,u_roll;
+      uniform float u_scale,u_depth,u_thickness,u_form,u_sphere,u_time,u_sound,u_size,u_fit,u_roll,u_breath,u_breathRadius;
       uniform float u_bands[8];
       uniform float u_pointRayLength;
       uniform mediump float u_rayWidth;
+      uniform mediump float u_particleGlow;
+      uniform mediump float u_glowRadius,u_glowPass;
       varying vec3 v_color;
       varying float v_opacity;
       varying float v_trailGain;
       varying vec4 v_rayShape;
       varying vec3 v_anchor;
       varying vec2 v_local;
+      varying vec2 v_glow;
       vec3 turnPoint(vec3 p){
         float cy=cos(u_angles.x),sy=sin(u_angles.x),cx=cos(u_angles.y),sx=sin(u_angles.y);
         p=vec3(p.x*cy+p.z*sy,p.y,-p.x*sy+p.z*cy);
@@ -2002,6 +2055,11 @@ loadFonts().catch(()=>{});
       vec2 projectPoint(vec3 p){
         vec2 xy=p.xy*perspectiveAt(p);
         return (vec2(xy.x*cos(u_roll)+xy.y*sin(u_roll),-xy.x*sin(u_roll)+xy.y*cos(u_roll))-u_origin)*u_fit;
+      }
+      vec3 unprojectPoint(vec2 screen,float z){
+        vec2 xy=screen/max(0.0001,u_fit)+u_origin;
+        xy=vec2(xy.x*cos(u_roll)-xy.y*sin(u_roll),xy.x*sin(u_roll)+xy.y*cos(u_roll));
+        return vec3(xy/perspectiveAt(vec3(0.0,0.0,z)),z);
       }
       void main(){
         float energy=0.0;
@@ -2016,25 +2074,37 @@ loadFonts().catch(()=>{});
         vec3 sphere=vec3(sin(longitude)*cos(latitude),sin(latitude),cos(longitude)*cos(latitude))*u_scale*0.42;
         sphere.z+=a_position.z*u_depth*0.3+a_volume*u_thickness;
         p=mix(p,sphere,u_sphere*u_form);
-        // Точка закреплена между двумя симметричными концами в 3D.
-        float depthLength=u_pointRayLength*min(drive,2.0);
-        float innerDepth=u_depth+u_thickness*0.5+u_scale*0.25;
-        vec3 towardInside=vec3(0.0,0.0,-innerDepth)-p;
-        float insideDistance=max(0.001,length(towardInside));
-        float travel=min(depthLength*0.5,insideDistance*0.88);
-        vec3 offset=towardInside/insideDistance*travel;
-        vec3 base=turnPoint(p),start=turnPoint(p-offset),tip=turnPoint(p+offset);
-        float perspective=perspectiveAt(base),startPerspective=perspectiveAt(start),tipPerspective=perspectiveAt(tip);
-        vec2 anchorScreen=projectPoint(base),screen=projectPoint(start),end=projectPoint(tip);
-        // Поле курсора считается после проекции: его радиус и сила — экранные пиксели.
+        // Поле привязано к исходной проекции, не преследует уже смещённые частицы.
+        // Карта глубины, а не цвет или случайный разброс, определяет силу рельефа.
+        vec2 restScreen=projectPoint(turnPoint(p));
+        float localBreath=1.0-smoothstep(0.0,max(0.001,u_breathRadius),length(restScreen-u_pointer));
+        float nearDepth=clamp(a_position.z*0.5+0.5,0.0,1.0);
+        p.z+=u_breath*localBreath*nearDepth*nearDepth;
+        vec3 base=turnPoint(p);
+        vec2 anchorScreen=projectPoint(base);
+        // Отступ от курсора двигает основание в его плоскости глубины.
         if(u_pointerMix>0.0&&u_pointerStrength>0.0&&u_pointerRadius>0.0){
           vec2 away=anchorScreen-u_pointer;
           float cursorDistance=length(away);
           vec2 direction=cursorDistance>0.001?away/cursorDistance:vec2(cos(phase),sin(phase));
           float influence=1.0-smoothstep(0.0,u_pointerRadius,cursorDistance);
           vec2 displacement=direction*u_pointerStrength*u_pointerMix*influence;
-          screen+=displacement;end+=displacement;anchorScreen+=displacement;
+          anchorScreen+=displacement;
+          base=unprojectPoint(anchorScreen,base.z);
         }
+        // Центр сцены совпадает с плэй. Общая точка схода остаётся за ним
+        // при повороте, наклоне, подгонке картинки и движении курсора.
+        float innerDepth=u_depth+u_thickness*0.5+u_scale*0.25;
+        vec3 focus=unprojectPoint(vec2(0.0),-innerDepth);
+        vec3 towardInside=focus-base;
+        float insideDistance=max(0.001,length(towardInside));
+        float depthLength=u_pointRayLength*min(drive,2.0);
+        float travel=min(depthLength*0.5,insideDistance*0.88);
+        vec3 offset=towardInside/insideDistance*travel;
+        // Основание остаётся серединой двух противоположных концов в 3D.
+        vec3 start=base-offset,tip=base+offset;
+        float perspective=perspectiveAt(base),startPerspective=perspectiveAt(start),tipPerspective=perspectiveAt(tip);
+        vec2 screen=projectPoint(start),end=projectPoint(tip);
         float seed=fract(sin(dot(a_position.xy,vec2(127.1,311.7)))*43758.5453);
         float diameter=u_size*(0.75+0.5*seed)*perspective;
         float extension=length(end-screen);
@@ -2045,7 +2115,13 @@ loadFonts().catch(()=>{});
         float tipRayDiameter=u_rayWidth*tipRatio*mix(1.0,0.3,tailMix);
         float startRayDiameter=u_rayWidth*startPerspective/perspective*mix(1.0,0.3,tailMix);
         // Полоска строится вокруг проекции отрезка, без предела размера точечного спрайта.
-        float padding=max(diameter,max(u_rayWidth,max(startRayDiameter,tipRayDiameter)))*1.5+1.0;
+        // Редкие яркие частицы получают более широкий ореол; рисунок не меняется со временем.
+        float sourceLight=max(max(a_color.r,a_color.g),a_color.b);
+        float sparkle=smoothstep(0.94,0.995,seed)*smoothstep(0.2,0.8,sourceLight);
+        // Радиус — экранные пиксели, независимо от диаметра ядра частицы.
+        v_glow=vec2(u_glowRadius*(1.0+sparkle*1.25),0.18+sparkle*0.72);
+        float rayPadding=max(diameter,max(u_rayWidth,max(startRayDiameter,tipRayDiameter)))*1.5+1.0;
+        float padding=u_glowPass>0.5?max(rayPadding,v_glow.x*3.0):rayPadding;
         v_local=a_corner*vec2(extension*0.5+padding,padding);
         vec2 vertex=(screen+end)*0.5+direction*v_local.x+vec2(-direction.y,direction.x)*v_local.y;
         float along=extension>0.0001?clamp((v_local.x+extension*0.5)/extension,0.0,1.0):0.0;
@@ -2068,7 +2144,10 @@ loadFonts().catch(()=>{});
       varying vec4 v_rayShape;
       varying vec3 v_anchor;
       varying vec2 v_local;
-      uniform float u_particleGlow,u_ratio;
+      varying vec2 v_glow;
+      uniform mediump float u_particleGlow;
+      uniform mediump float u_glowPass;
+      uniform float u_ratio;
       uniform float u_rayBrightness;
       uniform mediump float u_rayWidth;
       void main(){
@@ -2082,12 +2161,22 @@ loadFonts().catch(()=>{});
         float anchorDistance=length(v_local-v_anchor.xy);
         float anchorRadius=max(0.1,v_rayShape.x);
         float anchorCore=1.0-smoothstep(max(0.0,anchorRadius-aa),anchorRadius+aa,anchorDistance);
-        float anchorHalo=exp(-anchorDistance*anchorDistance/max(0.01,anchorRadius*anchorRadius*3.0));
-        float anchor=max(anchorCore,anchorHalo*u_particleGlow*0.45);
+        float glowDistance=anchorDistance/max(0.001,v_glow.x);
+        float anchorHalo=(0.75*exp(-glowDistance*glowDistance*2.5)+0.25*exp(-glowDistance*glowDistance*0.65))*v_glow.y;
+        if(u_glowPass>0.5){
+          // Свет складывается отдельно от резких точек и не размазывает длину лучей.
+          float glowAlpha=min(0.85,anchorHalo*u_particleGlow)*v_opacity;
+          if(glowAlpha<0.001)discard;
+          vec3 glowColor=mix(v_color*2.0,vec3(1.3),smoothstep(0.18,0.9,v_glow.y)*0.45);
+          gl_FragColor=vec4(glowColor,glowAlpha);
+          return;
+        }
+        float anchor=anchorCore;
         float trail=u_rayWidth>0.0?min(1.0,core*mix(1.0,v_rayShape.w,t)*v_trailGain*u_rayBrightness):0.0;
         float opacity=max(anchor,trail)*v_opacity;
         if(opacity<0.001)discard;
-        gl_FragColor=vec4(v_color*(1.0+anchorCore*0.25),opacity);
+        vec3 pointColor=mix(v_color*1.25,min(vec3(1.0),v_color*2.2+vec3(0.15)),u_particleGlow);
+        gl_FragColor=vec4(mix(v_color,pointColor,anchorCore),opacity);
       }
     `);
     program=gl.createProgram();
@@ -2099,7 +2188,7 @@ loadFonts().catch(()=>{});
     cornerBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,cornerBuffer);gl.bufferData(gl.ARRAY_BUFFER,QUAD_CORNERS,gl.STATIC_DRAW);
     locations={};
     for(const name of ['position','color','band','opacity','volume','corner'])locations[name]=gl.getAttribLocation(program,'a_'+name);
-    for(const name of ['view','angles','origin','pointer','pointerStrength','pointerRadius','pointerMix','scale','depth','thickness','form','sphere','time','sound','size','ratio','fit','roll','pointRayLength','particleGlow','rayBrightness','rayWidth'])
+    for(const name of ['view','angles','origin','pointer','pointerStrength','pointerRadius','pointerMix','scale','depth','thickness','form','sphere','time','sound','size','ratio','fit','roll','pointRayLength','particleGlow','rayBrightness','rayWidth','breath','breathRadius','glowPass','glowRadius'])
       locations[name]=gl.getUniformLocation(program,'u_'+name);
     locations.bands=gl.getUniformLocation(program,'u_bands[0]');
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -2163,6 +2252,11 @@ loadFonts().catch(()=>{});
     const context=sample.getContext('2d',{willReadFrequently:true});
     context.drawImage(image,0,0,columns,rows);
     const pixels=context.getImageData(0,0,columns,rows).data;
+    let depths=null;
+    if(depthImage){
+      context.clearRect(0,0,columns,rows);context.drawImage(depthImage,0,0,columns,rows);
+      depths=context.getImageData(0,0,columns,rows).data;
+    }
     const points=[];
     for(let y=0;y<rows;y++){
       for(let x=0;x<columns;x++){
@@ -2177,11 +2271,10 @@ loadFonts().catch(()=>{});
           else hue=(r-g)/range+4;
           hue*=60;
         }
-        // Условная шкала цвета: красный вперёд, синий в глубину.
-        // Нейтральные цвета остаются близко к исходной плоскости.
-        const spectral=Math.max(0,Math.min(1,1-hue/270));
+        // Белое в отдельной карте ближе, чёрное дальше. Цвет отвечает только за звук.
+        // У своей картинки без карты сохраняется плоскость, чужой рельеф не переносится.
         const saturation=max?range/max:0;
-        const depth=(spectral*2-1)*saturation;
+        const depth=depths?depths[i]/255*2-1:0;
         const band=colorGroupFor(hue,saturation);
         // Стабильный небольшой разброс убирает вид регулярной пиксельной сетки.
         const randomX=Math.sin(x*127.1+y*311.7)*43758.5453;
@@ -2215,21 +2308,34 @@ loadFonts().catch(()=>{});
     }
     return expanded;
   }
-  function loadImage(url,revoke=false){
+  function loadImage(url,revoke=false,depthUrl=null){
     const revision=++imageRevision;
     const next=new Image();
+    let nextDepth=null,colorReady=false,mapReady=!depthUrl,mapFailed=false;
+    function commit(){
+      if(!colorReady||!mapReady)return;
+      if(revision!==imageRevision)return;
+      image=next;depthImage=nextDepth;aspect=image.naturalWidth/image.naturalHeight;sourceReady=true;failed=false;
+      clearBreath(true);
+      canvas.dataset.depthMap=depthImage?'ready':'none';
+      notice.textContent=mapFailed?'Карта глубины не загрузилась. Картинка доступна без локального рельефа.':'';
+      try{rebuildPoints();}catch(error){reportError('Не удалось прочитать изображение. Попробуй другой файл.');}
+    }
     next.onload=()=>{
       if(revoke)URL.revokeObjectURL(url);
-      if(revision!==imageRevision)return;
-      image=next;aspect=image.naturalWidth/image.naturalHeight;sourceReady=true;failed=false;
-      notice.textContent='';
-      try{rebuildPoints();}catch(error){reportError('Не удалось прочитать изображение. Попробуй другой файл.');}
+      colorReady=true;commit();
     };
     next.onerror=()=>{
       if(revoke)URL.revokeObjectURL(url);
       if(revision===imageRevision)notice.textContent='Не удалось открыть картинку. Выбери другой файл в панели.';
     };
     next.src=url;
+    if(depthUrl){
+      const map=new Image();
+      map.onload=()=>{nextDepth=map;mapReady=true;commit();};
+      map.onerror=()=>{mapFailed=true;mapReady=true;commit();};
+      map.src=depthUrl;
+    }
   }
   function projectionBounds(scale,angle,roll,pitch){
     const key=[scale,settings.depth,settings.cloudThickness,settings.sphere,form,angle,pitch,roll].join(',');
@@ -2303,6 +2409,18 @@ loadFonts().catch(()=>{});
     }
     return {roll,yaw,pitch,moving};
   }
+  function advanceBreath(dt){
+    const active=cursor.inside&&!pointerDrag&&depthImage&&settings.imageVisible&&settings.mode!=='flat'&&
+      settings.breathRadius>0&&settings.breathSpeed>0&&!reducedMotion.matches;
+    const target=active?settings.breathStrength:0;
+    const duration=settings.breathSpeed>0?.8/settings.breathSpeed:.18;
+    const depth=followMotion(breathMotion,target,dt,duration);
+    return {depth,moving:Math.abs(target-depth)>.0001||Math.abs(breathMotion.velocity)>.0001};
+  }
+  function drawParticleQuads(){
+    if(instancing)instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,6,vertexCount);
+    else gl.drawArrays(gl.TRIANGLES,0,vertexCount*6);
+  }
   function render(now){
     frame=0;
     if(!gl||contextLost||!settings.imageVisible||document.hidden||failed)return;
@@ -2316,6 +2434,8 @@ loadFonts().catch(()=>{});
     form+=(targetForm-form)*follow;
     if(Math.abs(targetForm-form)<.001)form=targetForm;
     const audioFrame=advanceAudioFrame(state,dt),{roll}=audioFrame;
+    const breath=advanceBreath(dt);
+    canvas.dataset.breathDepth=breath.depth.toFixed(2);
     const geometry=api.getGeometry();
     const ringTarget=settings.playerVisible?(geometry.rotation||0):0;
     ringRotation+=(ringTarget-ringRotation)*(1-Math.exp(-dt/.22));
@@ -2341,7 +2461,7 @@ loadFonts().catch(()=>{});
     const pointerX=followMotion(cursorMotion.x,pointerXTarget,dt,.08);
     const pointerY=followMotion(cursorMotion.y,pointerYTarget,dt,.08);
     const pointerMoving=Math.abs(pointerTarget-pointerMix)>.001||Math.abs(cursorMotion.influence.velocity)>.001||
-      pointerMix>.001&&(Math.abs(pointerXTarget-pointerX)>.1||Math.abs(pointerYTarget-pointerY)>.1||
+      (pointerMix>.001||breath.depth>.001)&&(Math.abs(pointerXTarget-pointerX)>.1||Math.abs(pointerYTarget-pointerY)>.1||
         Math.abs(cursorMotion.x.velocity)>.1||Math.abs(cursorMotion.y.velocity)>.1);
     const physicalWidth=Math.round(width*pixelRatio),physicalHeight=Math.round(height*pixelRatio);
     if(canvas.width!==physicalWidth||canvas.height!==physicalHeight){canvas.width=physicalWidth;canvas.height=physicalHeight;}
@@ -2350,7 +2470,7 @@ loadFonts().catch(()=>{});
     const scale=diameter/Math.max(1,1/aspect);
     const baseAngle=yaw+audioFrame.yaw+ringRotation*.18,basePitch=pitch+audioFrame.pitch;
     const angle=baseAngle+parallaxYaw,viewPitch=basePitch+parallaxPitch;
-    // Параллакс не меняет масштаб подгонки: ближние и дальние слои смещаются относительно друг друга.
+    // Параллакс и дыхание не меняют подгонку: она не компенсирует раскрытие глубины.
     const bounds=projectionBounds(scale,baseAngle,roll,basePitch);
     const fitTarget=diameter/bounds.extent*settings.scale/100;
     const framingDuration=Math.min(.3,settings.rotationLag/1000);
@@ -2377,26 +2497,38 @@ loadFonts().catch(()=>{});
     gl.uniform2f(locations.pointer,pointerX,pointerY);
     for(const [key,value] of Object.entries({
       scale,fit,roll,depth:settings.depth,thickness:settings.cloudThickness,form,sphere:settings.sphere/100,time:musicTime,
-      sound:settings.sound,size:settings.pointSize,ratio:pixelRatio,
-      pointRayLength:settings.pointRayLength,particleGlow:settings.particleGlow/100,rayBrightness:settings.rayBrightness/100,rayWidth:settings.rayWidth,
+      sound:settings.sound,size:settings.pointSize,ratio:pixelRatio,breath:breath.depth,breathRadius:settings.breathRadius,
+      pointRayLength:settings.pointRayLength,particleGlow:settings.particleGlow/100,glowRadius:settings.particleGlowRadius,rayBrightness:settings.rayBrightness/100,rayWidth:settings.rayWidth,
       pointerStrength:settings.cursorStrength,pointerRadius:settings.cursorRadius,pointerMix
     }))gl.uniform1f(locations[key],value);
     gl.uniform1fv(locations.bands,colorAudioBands(currentBands));
-    if(instancing)instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,6,vertexCount);
-    else gl.drawArrays(gl.TRIANGLES,0,vertexCount*6);
+    if(settings.particleGlow>0&&settings.particleGlowRadius>0){
+      gl.uniform1f(locations.glowPass,1);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+      drawParticleQuads();
+    }
+    gl.uniform1f(locations.glowPass,0);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    drawParticleQuads();
     const moving=Math.abs(targetForm-form)>.001||Math.abs(angleTarget-yaw)>.001||
       Math.abs(pitchTarget-pitch)>.001||Math.abs(ringTarget-ringRotation)>.001||
       Math.abs(yawMotion.velocity)>.0001||Math.abs(pitchMotion.velocity)>.0001||
       Math.abs(fitTarget-fit)>.0001||Math.abs(framing.fit.velocity)>.0001||
       Math.abs(bounds.x-originX)>.0001||Math.abs(framing.x.velocity)>.0001||
       Math.abs(bounds.y-originY)>.0001||Math.abs(framing.y.velocity)>.0001;
-    if(state.playing||audioFrame.moving||moving||pointerMoving||parallaxMoving)requestFrame();
+    if(state.playing||audioFrame.moving||moving||pointerMoving||parallaxMoving||breath.moving)requestFrame();
     else lastTime=0;
   }
   function clearCursor(){
     if(!cursor.inside)return;
     cursor.inside=false;requestFrame();
   }
+  function clearBreath(immediate=false){
+    if(immediate){breathMotion.value=0;breathMotion.velocity=0;}
+    requestFrame();
+  }
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')clearCursor();});
+  window.addEventListener('blur',()=>clearBreath(true));
   // Слушаем всё поле, включая прозрачные зоны управления поверх картинки.
   host.addEventListener('pointermove',event=>{
     if(event.pointerType==='touch'||!settings.imageVisible){clearCursor();return;}
@@ -2404,7 +2536,7 @@ loadFonts().catch(()=>{});
     if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom){
       clearCursor();return;
     }
-    if(!cursor.inside){
+    if(!Number.isFinite(cursorMotion.x.value)){
       cursorMotion.x.value=event.clientX-rect.left-rect.width/2;cursorMotion.x.velocity=0;
       cursorMotion.y.value=rect.height/2-(event.clientY-rect.top);cursorMotion.y.velocity=0;
     }
@@ -2420,7 +2552,7 @@ loadFonts().catch(()=>{});
     if(event.button!==0||event.isPrimary===false||settings.playerVisible)return;
     event.preventDefault();
     pointerDrag={id:event.pointerId,x:event.clientX,y:event.clientY,yaw:settings.yaw,pitch:settings.pitch};
-    dragMoved=false;canvas.setPointerCapture(event.pointerId);
+    dragMoved=false;canvas.setPointerCapture(event.pointerId);requestFrame();
   });
   canvas.addEventListener('pointermove',event=>{
     if(!pointerDrag||pointerDrag.id!==event.pointerId)return;
@@ -2435,7 +2567,7 @@ loadFonts().catch(()=>{});
     if(!pointerDrag||pointerDrag.id!==event.pointerId)return;
     pointerDrag=null;
     if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);
-    if(dragMoved)save();
+    if(dragMoved)save();requestFrame();
   }
   canvas.addEventListener('pointerup',finishDrag);
   canvas.addEventListener('pointercancel',finishDrag);
@@ -2461,7 +2593,7 @@ loadFonts().catch(()=>{});
     try{initialize();rebuildPoints();notice.textContent='';}catch(error){reportError(error.message);}
   });
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden)clearCursor();
+    if(document.hidden){clearCursor();clearBreath(true);}
     if(document.hidden&&frame){cancelAnimationFrame(frame);frame=0;}
     lastTime=0;requestFrame();
   });
@@ -2483,6 +2615,7 @@ loadFonts().catch(()=>{});
 
   function attachPanel(playerPanel){
     const oldGears=new Set(document.querySelectorAll('.st-gear'));
+    const breathStart=fields.findIndex(field=>field[0]==='breathStrength');
     const rotationStart=fields.findIndex(field=>field[0]==='turns');
     const cursorStart=fields.findIndex(field=>field[0]==='cursorStrength');
     const soundStart=fields.findIndex(field=>field[0]==='sound');
@@ -2491,7 +2624,8 @@ loadFonts().catch(()=>{});
       storageKey:STORAGE_KEY,params:settings,defaults:resetDefaults,
       zakon:[
         ['h','Слои'],...fields.slice(0,2),
-        ['h','Картинка'],...fields.slice(2,rotationStart),
+        ['h','Картинка'],...fields.slice(2,breathStart).filter(([key])=>key!=='particleGlowRadius'),
+        ['h','Дыхание объёма'],...fields.slice(breathStart,rotationStart),
         ['h','Вращение'],...fields.slice(rotationStart,cursorStart),
         ['h','Курсор'],...fields.slice(cursorStart,soundStart),
         ['h','Реакция на музыку'],...fields.slice(soundStart,colorStart),
@@ -2509,13 +2643,17 @@ loadFonts().catch(()=>{});
         rayWidth:'Толщина луча у основания в экранных пикселях, независимо от размера точки. К дальнему концу луч сужается. Ноль скрывает лучи, сохраняя точки.',
         scale:'100% — длинная сторона видимого объёма равна внешнему диаметру плеера с учётом глубины и поворота. Когда плеер скрыт, колесо приближает и отдаляет картинку.',
         mode:'По музыке: объём реагирует на звук. На паузе текущая деформация и музыкальное вращение замирают. С первого кадра картинка уже объёмная. «Плоскость» отключает глубину и толщину облака.',
-        depth:'Разнос цветовых слоёв в глубину, в пикселях. Тёплые цвета ближе, холодные дальше. Работает и на паузе; «Плоскость» отключает глубину.',
-        cloudThickness:'Толщина облака частиц вокруг цветовых слоёв, в пикселях. Частицы одного цвета находятся на разном расстоянии от камеры.',
+        depth:'Глубина рельефа по отдельной карте: светлые участки ближе, тёмные дальше. У пигмента передний бирюзовый клуб ближе молочных складок, а тонкие струи уходят в глубину. Карта передаёт условный рельеф, а не яркость цвета. «Плоскость» отключает глубину.',
+        cloudThickness:'Дополнительный разброс частиц вокруг рельефа, в пикселях. Не влияет на то, какие части карты считаются ближними.',
+        breathStrength:'Насколько рельеф раскрывается вокруг курсора при наведении, в пикселях до перспективы. Ближние части выступают сильнее дальних. При уходе курсора возвращается исходный объём. Ноль отключает дыхание.',
+        breathSpeed:'Скорость раскрытия и возврата. 1× — спокойный переход, больше — быстрее, меньше — медленнее. 0 отключает дыхание. Работает на паузе. Во время перетаскивания скрытой картинки приоритет у вращения.',
+        breathRadius:'Радиус локального раскрытия вокруг курсора, в экранных пикселях. В центре эффект сильнее, к краю плавно сходит к нулю. Ноль отключает дыхание.',
         parallax:'Небольшой поворот объёма за курсором, в градусах. Ближние и дальние частицы смещаются по-разному. Ноль отключает эффект.',
         parallaxMs:'Время плавного поворота и возврата при движении курсора, в миллисекундах.',
         density:'Число частиц по ширине картинки. Меньше частиц — больше воздуха между ними; больше — подробнее изображение.',
         pointSize:'Средний диаметр яркого ядра частицы в пикселях до перспективы. Размеры немного различаются, чтобы частицы выглядели естественнее.',
-        particleGlow:'Мягкий ореол только вокруг исходных точек. Длинные участки лучиков остаются без ореола, чтобы картинка не размывалась.',
+        particleGlow:'0% — чёткие точки без свечения. 100% — выраженный мягкий свет и яркое ядро; у отдельных светлых частиц ореолы шире. Свечение не растягивается вдоль лучей.',
+        particleGlowRadius:'Базовый радиус мягкого ореола в экранных пикселях. Не зависит от размера точек: маленькие частицы могут светиться широко. У отдельных ярких частиц ореол шире. Ноль скрывает ореол; сила свечения задаётся соседней ручкой.',
         sound:'Общая сила вытягивания. Каждый цвет независимо следует текущей энергии выбранных частот. Пока звук продолжается, лучик удерживает длину. Новая энергия плавно меняет длину без обязательного возврата в точку. Ноль отключает реакцию.',
         ...Object.fromEntries(COLOR_LINKS.flatMap(([key,label])=>[
           [key+'Band',label+': какие частоты независимо управляют вытягиванием этого цвета. Если двум цветам назначен один диапазон, их движение будет похожим. Можно выбрать весь звук или отключить реакцию.'],
@@ -2547,72 +2685,33 @@ loadFonts().catch(()=>{});
     imagePanel.telo.querySelectorAll('.st-sec[aria-expanded="true"],.st-grp-sh[aria-expanded="true"]').forEach(heading=>heading.click());
     const title=document.createElement('p');title.className='image-panel-heading';title.textContent='Изображение';
     const note=document.createElement('p');note.className='image-panel-note';
-    note.textContent='Когда плеер скрыт, перетаскивание вращает картинку, колесо меняет её размер. Глубина и объём доступны и на паузе.';
+    note.textContent='Наведи курсор — рельеф плавно раскрывается вокруг него: ближние части сильнее дальних. Убери курсор — объём вернётся. При скрытом плеере перетаскивание вращает, колесо меняет размер. Карта глубины подготовлена для исходной картинки.';
     const upload=document.createElement('label');upload.className='image-panel-file';upload.textContent='Своя картинка';
     const input=document.createElement('input');input.type='file';input.accept='image/*';
     input.addEventListener('change',()=>{
       const file=input.files?.[0];
       if(file)loadImage(URL.createObjectURL(file),true);
     });
-    const saveControls=document.createElement('div');saveControls.className='image-panel-save';
-    const saveButton=document.createElement('button');
-    saveButton.type='button';saveButton.className='st-reset player-panel-action';
-    saveButton.textContent='Сохранить настройки';
-    saveButton.title='Сохранить текущие значения как умолчания в файле локального стенда.';
-    resetButton=document.createElement('button');
-    resetButton.type='button';resetButton.className='st-reset player-panel-action';
-    resetButton.textContent='Сбросить настройки';
-    resetButton.title='Вернуть настройки картинки из файла стенда. Сброс можно отменить в течение 6 секунд.';
-    saveStatus=document.createElement('p');saveStatus.className='player-reference-status';saveStatus.setAttribute('role','status');
-    saveButton.addEventListener('click',async()=>{
-      clearResetUndo();
-      const snapshot={...settings},stored=save();
-      if(location.protocol!=='http:'||!['127.0.0.1','localhost'].includes(location.hostname)){
-        saveStatus.textContent=stored?'Настройки сохранены в этом браузере. Сохранение в файл доступно в локальном стенде.':
-          'Не удалось сохранить настройки. Хранилище браузера недоступно.';
-        return;
-      }
-      saveButton.disabled=true;saveButton.textContent='Сохраняю…';saveButton.setAttribute('aria-busy','true');
-      saveStatus.textContent='Сохраняю настройки в файл стенда…';
-      const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
-      try{
-        const response=await fetch('/__stand/image-defaults',{
-          method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({settings:snapshot}),signal:controller.signal
-        });
-        const result=await response.json();
-        if(!response.ok||!result.ok)throw new Error(result.error||'Не удалось записать файл.');
-        Object.assign(resetDefaults,result.defaults);imagePanel.obnovit();
-        saveStatus.textContent=stored?'Настройки сохранены в файле стенда и в этом браузере.':
-          'Настройки сохранены в файле стенда. В браузере сохранить не удалось.';
-      }catch{
-        saveStatus.textContent=stored?'В браузере сохранено. Не удалось подтвердить сохранение в файле стенда.':
-          'Не удалось сохранить настройки. Проверь локальный сервер стенда.';
-      }finally{
-        clearTimeout(timeout);saveButton.disabled=false;saveButton.textContent='Сохранить настройки';saveButton.removeAttribute('aria-busy');
-      }
+    upload.append(input);imagePanel.telo.prepend(title,note,upload);
+    const playerSettings=window.PlayerKreator;
+    sharedActions=createStandSettingsActions({
+      snapshot:()=>({image:{...settings},player:playerSettings.snapshot()}),
+      defaults:()=>({image:{...resetDefaults},player:{...playerSettings.defaults}}),
+      apply(values){
+        playerSettings.applyValues(values.player);Object.assign(settings,values.image);
+        clearCursor();rebuildPoints();applyVisibility();imagePanel.obnovit();requestFrame();
+      },
+      persist(values){const imageStored=save(),playerStored=playerSettings.saveBrowser(values.player);return imageStored&&playerStored;},
+      accept(values){Object.assign(resetDefaults,values.image);playerSettings.acceptDefaults(values.player);imagePanel.obnovit();}
     });
-    resetButton.addEventListener('click',()=>{
-      const undo=resetSnapshot!==null;
-      if(undo){
-        Object.assign(settings,resetSnapshot);clearResetUndo();
-      }else{
-        resetSnapshot={...settings};Object.assign(settings,resetDefaults);
-        resetButton.textContent='Отменить сброс';
-        resetTimer=setTimeout(clearResetUndo,6000);
-      }
-      clearCursor();rebuildPoints();applyVisibility();imagePanel.obnovit();
-      const stored=save();requestFrame();
-      saveStatus.textContent=undo?'Сброс отменён.':'Настройки картинки сброшены к значениям из файла стенда.';
-      if(!stored)saveStatus.textContent+=' Не удалось сохранить их в браузере.';
-    });
-    saveControls.append(saveButton,resetButton,saveStatus);
-    upload.append(input);imagePanel.telo.prepend(title,note,saveControls,upload);
+    saveStatus=sharedActions.status;window.StandSettingsActions=sharedActions;
     let selectedPanel='image';
     const panels={image:imagePanel,player:playerPanel};
     const tabs=[];
     function showPanel(name){
       selectedPanel=name;
+      const nav=panels[name].panel.querySelector(':scope > .image-panel-tabs');
+      if(nav)nav.after(sharedActions.element);
       for(const [key,panel] of Object.entries(panels))panel.pokazat(key===name);
       tabs.forEach(({button,key})=>button.setAttribute('aria-pressed',String(key===name)));
     }
@@ -2652,7 +2751,7 @@ loadFonts().catch(()=>{});
   }
   window.ImageStand={settings,defaults:resetDefaults,attachPanel,loadImage};
   applyVisibility();
-  try{initialize();loadImage('./assets/eclipse-figma-58-9754.png');}catch(error){reportError(error.message);}
+  try{initialize();loadImage('./assets/pigment-water-ice-v6.png',false,'./assets/pigment-water-depth-v1.png');}catch(error){reportError(error.message);}
 })();
 </script>
 <script>
@@ -2663,15 +2762,15 @@ loadFonts().catch(()=>{});
   // В панель входят только эти величины. Скрытые параметры эффекта
   // остаются в каноническом хранилище PlayerStand и здесь не сбрасываются.
   const keys=[
-    'titleSize','titleFace','metadataSize','metadataFace','creditSize','creditFace','albumSize','albumFace','sideMs','sideEase','wheelChaseMs','playCircleDiameter','playButtonSize','inactiveOpacityPercent','ringBoundaries','waveHeight','waveLength',
+    'titleSize','titleFace','metadataSize','metadataFace','creditSize','creditFace','albumSize','albumFace','sideMs','sideEase','wheelChaseMs','playCircleDiameter','playButtonSize','inactiveOpacityPercent','activeStampOpacityPercent','progressTrackOpacityPercent','sectorOpacityPercent','waveOpacityPercent','ringBoundaryOpacityPercent','ringBoundaries','waveHeight','waveLength',
     'gapProgressTimer','gapTimerAlbum','gapAlbumCredits',
     'gapCreditsTitles','gapTitlesStamps','gapStampsNumbers'
   ];
   const toPanel=(key,value)=>value,fromPanel=(key,value)=>value;
   const P=Object.fromEntries(keys.map(key=>[key,api.params[key]]));
   const factoryDefaults=Object.fromEntries(keys.map(key=>[key,api.defaults[key]]));
-  // Эталон панели — отдельный от текущего состояния набор. Он не меняет
-  // скрытые параметры плеера и не отправляет заявку локальному серверу.
+  // Умолчания берутся из файла стенда. Общие кнопки сохраняют обе вкладки,
+  // оставляя скрытые параметры плеера без изменений.
   function createPanelDefaultsStore(storage,key,keys,fields,factoryDefaults){
     function clean(values,strict=false){
       const result={...factoryDefaults};
@@ -2710,7 +2809,7 @@ loadFonts().catch(()=>{});
     {getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},
     PANEL_KEY+'-defaults-v1',keys,new Map(api.schema.flatMap(group=>group.fields).map(field=>[field.key,field])),factoryDefaults
   );
-  const D=defaultsStore.read();
+  const D={...factoryDefaults};
   const faces=api.schema.flatMap(group=>group.fields).find(field=>field.key==='titleFace').options.map(option=>[option.value,option.label]);
   const gapField={pole:true,edinica:''};
   const ZAKON=[
@@ -2735,8 +2834,13 @@ loadFonts().catch(()=>{});
     ['g','Плей / пауза'],
     ['playCircleDiameter','Диаметр круга','размер',{ot0:44,do:2000,shag:1}],
     ['playButtonSize','Размер значка','длина',{ot0:12,do:160,shag:1}],
-    ['g','Неактивные элементы'],
-    ['inactiveOpacityPercent','Непрозрачность','сила',{ot0:0,do:100,shag:1}],
+    ['g','Непрозрачность'],
+    ['inactiveOpacityPercent','Неактивные треки и стороны','сила',{ot0:0,do:100,shag:1}],
+    ['activeStampOpacityPercent','Метка активного трека','сила',{ot0:0,do:100,shag:1}],
+    ['progressTrackOpacityPercent','Незаполненные дуги','сила',{ot0:0,do:100,shag:1}],
+    ['sectorOpacityPercent','Подсветка сектора','сила',{ot0:0,do:100,shag:1}],
+    ['waveOpacityPercent','Волны','сила',{ot0:0,do:100,shag:1}],
+    ['ringBoundaryOpacityPercent','Границы колец','сила',{ot0:0,do:100,shag:1}],
     ['g','Границы колец'],
     ['ringBoundaries','Границы колец','двоичное',{podpisi:['Показать границы колец','Скрыть границы колец']}],
     ['g','Волны'],
@@ -2765,6 +2869,11 @@ loadFonts().catch(()=>{});
     playCircleDiameter:'Диаметр центрального круга плей в пикселях, задаваемый только этой ручкой. Полукруг прогресса и область перемотки изменяются вместе с ним. При переключении треков размер не меняется.',
     playButtonSize:'Размер знака плей / пауза в пикселях. Настраивается независимо от диаметра центрального круга.',
     inactiveOpacityPercent:'Общая непрозрачность неактивных названий, номеров, отметок времени, разделителей и стороны A/B. 0% — невидимые, 100% — полностью непрозрачные.',
+    activeStampOpacityPercent:"Непрозрачность неподвижной отметки времени у номера выбранного трека. Не меняет таймер прогресса. При наведении отметка, как и остальные подписи трека, становится белой.",
+    progressTrackOpacityPercent:"Непрозрачность незаполненных дуг прогресса и громкости. Белая заполненная часть сохраняет свою яркость. 0% скрывает фон дуг, перемотка и громкость продолжают работать.",
+    sectorOpacityPercent:"Максимальная непрозрачность тонкой дуги подсветки сектора при наведении. 0% скрывает подсветку, выбор и перетаскивание остаются доступны.",
+    waveOpacityPercent:"Максимальная непрозрачность волн возле конца прогресса. Реакция на музыку и плавное затухание сохраняются. 0% скрывает волны.",
+    ringBoundaryOpacityPercent:"Непрозрачность диагностических границ колец. Границы видны, когда включён переключатель «Границы колец». 0% скрывает линии.",
     ringBoundaries:'Показать или скрыть тонкие границы всех полос без заливки. Положение текста сохраняется.',
     waveHeight:'Расстояние, на которое расходятся тонкие дуги внутрь и наружу от прогресса, в пикселях. Яркость реагирует на музыку. Ноль скрывает дуги.',
     waveLength:'Длина участка с волнами вдоль заполненной дуги в пикселях. В начале трека ограничена длиной уже заполненного прогресса. Ноль скрывает волны.',
@@ -2775,11 +2884,8 @@ loadFonts().catch(()=>{});
     gapTitlesStamps:'Расстояние в пикселях между полосой названий треков и полосой неподвижных отметок времени на альбоме.',
     gapStampsNumbers:'Расстояние в пикселях между полосой отметок времени и внешней полосой номеров. Ноль стыкует соседние границы.'
   };
-  let panel,syncing=false,resetButton,referenceStatus,restoreSnapshot=null,restoreTimer=0;
-  function clearResetUndo(){
-    restoreSnapshot=null;clearTimeout(restoreTimer);
-    if(resetButton)resetButton.textContent='Сбросить настройки';
-  }
+  let panel,syncing=false;
+  function clearResetUndo(){window.StandSettingsActions?.clearUndo();}
   function copyFromPlayer(){
     let changed=false;
     keys.forEach(key=>{if(P[key]!==api.params[key]){P[key]=api.params[key];changed=true;}});
@@ -2789,7 +2895,7 @@ loadFonts().catch(()=>{});
     if(syncing)return;
     const changed=keys.includes(key)?[key]:['__reset','__vozvrat'].includes(key)?keys:[];
     if(!changed.length)return;
-    if(keys.includes(key)){clearResetUndo();if(referenceStatus)referenceStatus.textContent='';}
+    if(keys.includes(key)){clearResetUndo();if(window.StandSettingsActions)window.StandSettingsActions.status.textContent='';}
     const snapshot=Object.fromEntries(changed.map(name=>[name,P[name]]));
     syncing=true;
     try{
@@ -2824,7 +2930,6 @@ loadFonts().catch(()=>{});
       content:"px";position:absolute;right:8px;top:50%;transform:translateY(-50%);
       color:var(--st-text-2);font:11px var(--st-font);pointer-events:none
     }
-    .player-kreator-compact .player-panel-actions{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 24px;border-top:1px solid var(--st-border)}
     .player-kreator-compact .player-panel-action{display:block;margin:0;width:100%;min-height:36px;font-size:11px;line-height:1.2;white-space:normal}
     .player-kreator-compact .player-reference-status{grid-column:1/-1;margin:0;font-size:11px;line-height:1.35;color:var(--st-text)}
     .player-kreator-compact .player-reference-status:empty{display:none}
@@ -2851,41 +2956,14 @@ loadFonts().catch(()=>{});
   });
   // Закрываем и разделы, и вложенные группы, сохраняя значения всех ручек.
   panel.telo.querySelectorAll('.st-sec[aria-expanded="true"],.st-grp-sh[aria-expanded="true"]').forEach(heading=>heading.click());
-  const referenceActions=document.createElement('div');referenceActions.className='player-panel-actions';
-  const referenceButton=document.createElement('button');referenceButton.type='button';
-  referenceButton.className='st-reset player-panel-action';referenceButton.textContent='Считать эталоном';
-  referenceButton.title='Сохранить текущие настройки как умолчания панели в этом браузере.';
-  resetButton=document.createElement('button');resetButton.type='button';resetButton.className='st-reset player-panel-action';
-  resetButton.textContent='Сбросить настройки';resetButton.title='Вернуться к сохранённому эталону. После сброса можно отменить действие в течение 6 секунд.';
-  referenceStatus=document.createElement('p');referenceStatus.className='player-reference-status';referenceStatus.setAttribute('role','status');
-  referenceButton.addEventListener('click',()=>{
-    try{
-      const snapshot=Object.fromEntries(keys.map(key=>[key,api.params[key]]));
-      const saved=defaultsStore.save(snapshot);
-      clearResetUndo();Object.assign(D,saved);panel.obnovit();
-      referenceStatus.textContent='Эталон сохранён в этом браузере.';
-    }catch{
-      referenceStatus.textContent='Не удалось сохранить эталон. Предыдущий эталон не изменён.';
-    }
-  });
-  resetButton.addEventListener('click',()=>{
-    if(restoreSnapshot){
-      const snapshot=restoreSnapshot;clearResetUndo();Object.assign(P,snapshot);applyPanel('__vozvrat');
-      referenceStatus.textContent='Прежние настройки возвращены.';return;
-    }
-    const snapshot=Object.fromEntries(keys.map(key=>[key,api.params[key]]));
-    const changed=keys.some(key=>snapshot[key]!==D[key]);
-    Object.assign(P,D);applyPanel('__reset');
-    referenceStatus.textContent='Настройки возвращены к эталону.';
-    if(changed){
-      restoreSnapshot=snapshot;resetButton.textContent='Отменить сброс';
-      restoreTimer=setTimeout(clearResetUndo,6000);
-    }
-  });
-  referenceActions.append(resetButton,referenceButton,referenceStatus);panel.panel.append(referenceActions);
-  // URL-сброс затрагивает только тринадцать показанных настроек.
+  // URL-сброс затрагивает только показанные настройки плеера.
   if(/[?&]reset/.test(location.search))applyPanel('__reset');
-  window.PlayerKreator={panel,params:P,defaults:D,zakon:ZAKON,toPanel,fromPanel,apply:applyPanel};
+  window.PlayerKreator={panel,params:P,defaults:D,zakon:ZAKON,toPanel,fromPanel,apply:applyPanel,
+    snapshot:()=>Object.fromEntries(keys.map(key=>[key,api.params[key]])),
+    saveBrowser(values){try{defaultsStore.save(values);panel.save();return true;}catch{return false;}},
+    applyValues(values){Object.assign(P,values);applyPanel('__reset');},
+    acceptDefaults(values){Object.assign(D,values);panel.obnovit();}
+  };
   api.subscribe(()=>{
     if(!syncing&&copyFromPlayer()){panel.obnovit();panel.save();}
   });

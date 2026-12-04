@@ -8,6 +8,10 @@ ranges.rayBrightness=[0,500];
 ranges.rayWidth=[0,12];
 ranges.pointAttackMs=[0,2000];
 ranges.pointReleaseMs=[0,4000];
+ranges.breathStrength=[0,1000];
+ranges.breathSpeed=[0,5];
+ranges.breathRadius=[0,800];
+ranges.particleGlowRadius=[0,20];
 for(const color of ['Red','Orange','Yellow','Green','Cyan','Blue','Violet','Neutral']){
   choices['music'+color+'Band']=['off','all','0','1','2','3','4','5','6','7'];
   ranges['music'+color+'Gain']=[0,300];
@@ -74,4 +78,4 @@ function createImageSettingsStore({files,backupDir}){
     }
   };
 }
-module.exports={createImageSettingsStore,validateSettings};
+module.exports={createImageSettingsStore,validateSettings,replaceDefaults};

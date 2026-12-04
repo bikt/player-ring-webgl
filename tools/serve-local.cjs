@@ -1,15 +1,17 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {createImageSettingsStore}=require('./image-settings-store.cjs');
+const {createStandSettingsStore}=require('./stand-settings-store.cjs');
 const root=path.resolve(__dirname,'..');
 const imageSettings=createImageSettingsStore({
   files:[path.join(root,'index.html')],
   backupDir:path.join(root,'backups/image-settings')
 });
+const standSettings=createStandSettingsStore({files:[path.join(root,'index.html')],backupDir:path.join(root,'backups/stand-settings')});
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}).end(JSON.stringify(data));}
-const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.mp3':'audio/mpeg','.json':'application/json'};
+const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.mp3':'audio/mpeg','.json':'application/json'};
 http.createServer((req,res)=>{
   let name;try{name=decodeURIComponent(new URL(req.url,'http://127.0.0.1:8767').pathname).replace(/^\/+/, '')||'index.html';}catch{res.writeHead(400).end();return;}
-  if(name==='__stand/image-defaults'){
+  if(name==='__stand/image-defaults'||name==='__stand/defaults'){
     if(req.method!=='POST'){json(res,405,{ok:false,error:'Нужен запрос сохранения.'});return;}
     const host=req.headers.host;
     if(!['127.0.0.1:8767','localhost:8767'].includes(host)||req.headers.origin!=='http://'+host){json(res,403,{ok:false,error:'Сохранение доступно только из локального стенда.'});return;}
@@ -23,8 +25,8 @@ http.createServer((req,res)=>{
     req.on('end',()=>{
       if(tooLarge)return;
       let payload;try{payload=JSON.parse(body);}catch{json(res,400,{ok:false,error:'Не удалось прочитать настройки.'});return;}
-      try{json(res,200,{ok:true,defaults:imageSettings.save(payload?.settings)});}
-      catch(error){console.error('Image settings:',error.message);json(res,400,{ok:false,error:error.message});}
+      try{json(res,200,{ok:true,defaults:(name==='__stand/defaults'?standSettings:imageSettings).save(payload?.settings)});}
+      catch(error){console.error('Stand settings:',error.message);json(res,400,{ok:false,error:error.message});}
     });
     req.on('error',()=>{if(!res.headersSent)json(res,400,{ok:false,error:'Запрос сохранения прерван.'});});
     return;
