@@ -1,6 +1,7 @@
 <!doctype html>
 <!--
 ЗАКОН СТЕНДА
+На телефоне кегли плеера получают дополнительное увеличение; полосы и зоны нажатия пересчитываются по этим буквам до вписывания диска в экран. На компьютере применяются исходные кегли панели. На телефоне плей/пауза сохраняет экранный размер значка, область нажатия — не менее 48 px.
 Общие повороты, центр дыхания и точка схода лучей считаются один раз на кадр. На телефоне фон ограничен 200 частицами по ширине и разрешением 1.25×; чёткость плеера независима.
 На паузе и при музыке частицы плавно блуждают около исходных мест по независимым траекториям; размах и скорость задаются отдельно.
 Отдельная карта задаёт рельеф пигмента в воде: передний бирюзовый клуб ближе молочных складок и дальних струй.
@@ -1441,6 +1442,18 @@ function packedArcContent(id,inner,profiles,canFlip=false){
   ]));
   return {band:makePackedBand(id,inner,outer-inner),entries};
 }
+const phoneTypographyMedia=matchMedia('(max-width: 767px), (pointer: coarse) and (max-height: 767px)');
+function playerTypeSizes(values,mobile){
+  const scale=mobile?2:1;
+  return {titleSize:values.titleSize*scale,metadataSize:values.metadataSize*(mobile?2.4:1),
+    creditSize:values.creditSize*scale,albumSize:values.albumSize*scale};
+}
+function playerPlaySizing(size,stroke,centerR,fitScale,mobile){
+  const scale=mobile?1/Math.max(.001,fitScale):1;
+  return {size:mobile?Math.min(size*scale,centerR*.8):size,stroke:stroke*scale,
+    hit:Math.max(mobile?48*scale:44,centerR*.6)};
+}
+phoneTypographyMedia.addEventListener('change',()=>invalidate());
 let packedGeometryCache=null;
 function measure(){
   const player=document.getElementById('player'),style=getComputedStyle(player);
@@ -1454,35 +1467,36 @@ function measure(){
     params.playCircleDiameter=validateParam('playCircleDiameter',baseR*params.centerRadius*2)??DEFAULTS.playCircleDiameter;
     legacyPlayCircle=false;save();notify();
   }
-  const geometryKey=JSON.stringify([params,hostW,hostH,window.devicePixelRatio,tracks,ALBUM_OFFSETS,coverImage.naturalWidth,coverImage.naturalHeight]);
+  const geometryKey=JSON.stringify([params,hostW,hostH,window.devicePixelRatio,phoneTypographyMedia.matches,tracks,ALBUM_OFFSETS,coverImage.naturalWidth,coverImage.naturalHeight]);
   const atlasIdentity=typeof atlas==='undefined'?null:atlas;
   if(packedGeometryCache?.key===geometryKey&&packedGeometryCache.atlas===atlasIdentity){viewport=packedGeometryCache.viewport;return;}
+  const typeSizes=playerTypeSizes(params,phoneTypographyMedia.matches);
   const mainMetrics=fontMetrics(params.titleFace),secondaryMetrics=fontMetrics(params.metadataFace);
-  const main={ascent:mainMetrics.ascent*params.titleSize,descent:mainMetrics.descent*params.titleSize};
-  const secondary={ascent:secondaryMetrics.ascent*params.metadataSize,descent:secondaryMetrics.descent*params.metadataSize};
+  const main={ascent:mainMetrics.ascent*typeSizes.titleSize,descent:mainMetrics.descent*typeSizes.titleSize};
+  const secondary={ascent:secondaryMetrics.ascent*typeSizes.metadataSize,descent:secondaryMetrics.descent*typeSizes.metadataSize};
   const timerTexts=tracks.map(track=>`${timeLabel(track.duration)} / ${timeLabel(track.duration)}`);
-  const timerProfile=stableContentProfile(timerTexts,params.titleSize,params.titleFace,true);
+  const timerProfile=stableContentProfile(timerTexts,typeSizes.titleSize,params.titleFace,true);
   const widestDigit=Math.max(...Array.from('0123456789',char=>glyphFor(char,params.titleFace).width));
-  timerProfile.width=Math.max(...timerTexts.map(text=>Array.from(text).reduce((sum,char)=>sum+(/[0-9]/.test(char)?widestDigit:glyphFor(char,params.titleFace).width)*params.titleSize,0)));
-  const creditProfile=stableContentProfile(tracks.map(trackCredits),params.creditSize,params.creditFace,true);
+  timerProfile.width=Math.max(...timerTexts.map(text=>Array.from(text).reduce((sum,char)=>sum+(/[0-9]/.test(char)?widestDigit:glyphFor(char,params.titleFace).width)*typeSizes.titleSize,0)));
+  const creditProfile=stableContentProfile(tracks.map(trackCredits),typeSizes.creditSize,params.creditFace,true);
   const titles=tracks.map(track=>track.title);
-  const activeProfile=stableContentProfile(titles,params.titleSize,params.titleFace,true);
-  const inactiveProfile=stableContentProfile(titles,params.metadataSize,params.metadataFace);
+  const activeProfile=stableContentProfile(titles,typeSizes.titleSize,params.titleFace,true);
+  const inactiveProfile=stableContentProfile(titles,typeSizes.metadataSize,params.metadataFace);
   const titleProfile={...activeProfile,ink:[...activeProfile.ink,...inactiveProfile.ink],
     ascent:Math.max(activeProfile.ascent,inactiveProfile.ascent),descent:Math.max(activeProfile.descent,inactiveProfile.descent)};
   const titleProfiles=tracks.map(()=>titleProfile);
-  const stampProfile=stableContentProfile(ALBUM_OFFSETS.map(timeLabel),params.metadataSize,params.metadataFace);
+  const stampProfile=stableContentProfile(ALBUM_OFFSETS.map(timeLabel),typeSizes.metadataSize,params.metadataFace);
   const stampProfiles=tracks.map(()=>stampProfile);
-  const numberProfiles=tracks.map((_,i)=>contentProfile(String(i+1),params.titleSize,params.titleFace));
-  const groupProfile=contentProfile(params.band,params.titleSize,params.titleFace),albumProfile=contentProfile(params.album,params.albumSize,params.albumFace);
-  const sideProfiles=sideCaptions.map(label=>contentProfile(label,params.albumSize,params.albumFace));
+  const numberProfiles=tracks.map((_,i)=>contentProfile(String(i+1),typeSizes.titleSize,params.titleFace));
+  const groupProfile=contentProfile(params.band,typeSizes.titleSize,params.titleFace),albumProfile=contentProfile(params.album,typeSizes.albumSize,params.albumFace);
+  const sideProfiles=sideCaptions.map(label=>contentProfile(label,typeSizes.albumSize,params.albumFace));
   const coverW=70,coverH=70;
   // UV-кадрирование сохраняет пропорции исходника внутри квадрата 70×70.
   const imageRatio=coverImage.naturalWidth&&coverImage.naturalHeight?coverImage.naturalWidth/coverImage.naturalHeight:1;
   const cropX=imageRatio>1?(1-1/imageRatio)/2:0,cropY=imageRatio<1?(1-imageRatio)/2:0;
   const coverUV={u0:cropX,v0:cropY,u1:1-cropX,v1:1-cropY};
   const sideGap=24;
-  const albumGap=Math.max(6,params.albumSize/4);
+  const albumGap=Math.max(6,typeSizes.albumSize/4);
   const albumHeight=albumProfile.ascent+albumProfile.descent;
   const albumHalfWidth=(albumProfile.right-albumProfile.left)/2;
   const sideWidths=sideProfiles.map(profile=>profile.right-profile.left);
@@ -1549,9 +1563,9 @@ function measure(){
   const dpr=Math.min(2,window.devicePixelRatio||1),width=Math.round(w*dpr),height=Math.round(h*dpr);
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
   viewport={...layout,w,h,cx,cy,fitScale,baseR,coverR,albumCaptionOffset,albumCaptionX,coverW,coverH,coverUV,
-    sideLayout,gap:0,main,secondary,
+    sideLayout,gap:0,main,secondary,typeSizes,
     numberProfiles,sideProfiles,groupProfile,albumProfile,timerProfile,creditProfile};
-  packedGeometryCache={key:JSON.stringify([params,hostW,hostH,window.devicePixelRatio,tracks,ALBUM_OFFSETS,coverImage.naturalWidth,coverImage.naturalHeight]),atlas:atlasIdentity,viewport};
+  packedGeometryCache={key:JSON.stringify([params,hostW,hostH,window.devicePixelRatio,phoneTypographyMedia.matches,tracks,ALBUM_OFFSETS,coverImage.naturalWidth,coverImage.naturalHeight]),atlas:atlasIdentity,viewport};
 }
 function draw(now=performance.now()){
   if(!gl||contextLost||fontLoadPending)return;
@@ -1574,7 +1588,7 @@ function draw(now=performance.now()){
     });
   }
   const album=rgba(params.albumColor),control=rgba(params.controlColor);
-  const {titleSize:activeSize,metadataSize}=params;
+  const {titleSize:activeSize,metadataSize}=viewport.typeSizes;
   const lineWidth=Math.max(.7,baseR*.003);
   const visible=sideIndices();
   const sectorTrack=trackAtAngle(sectorHoverAngle,visible);
@@ -1644,7 +1658,7 @@ function draw(now=performance.now()){
   }
   const rows=detailRows(),phase=detailPhase();
   rows.forEach((value,i)=>{
-    const rr=rowRadii[i],size=i===1?activeSize:params.creditSize,face=i===1?params.titleFace:params.creditFace,color=rgba(params.metadataColor);
+    const rr=rowRadii[i],size=i===1?activeSize:viewport.typeSizes.creditSize,face=i===1?params.titleFace:params.creditFace,color=rgba(params.metadataColor);
     const flip=i===1,angle=flip?Math.PI/2:-Math.PI/2;
     if(detailTween)arcChaseText(detailTween.rows[i],phase,cx,cy,rr,size,color,face,angle,flip);
     else arcText(value,cx,cy,rr,angle,size,color,Infinity,flip,face);
@@ -1692,7 +1706,8 @@ function draw(now=performance.now()){
   progress.setAttribute('aria-valuenow',String(Math.floor(elapsed)));
   progress.setAttribute('aria-valuetext',`${timeLabel(elapsed)} из ${timeLabel(durationFor(selectedIndex))}`);
   const iconScale=1+.2*playHover;
-  const iconSpan=params.playButtonSize*iconScale;
+  const playSizing=playerPlaySizing(params.playButtonSize,params.playIconStroke,centerR,viewport.fitScale,phoneTypographyMedia.matches);
+  const iconSpan=playSizing.size*iconScale;
   // Контурный треугольник плавно переходит в две линии паузы.
   const playPoints=[[-.3,-.5],[.6,0],[-.3,.5]];
   const pausePoints=[[[-.5,-1/6],[.5,-1/6]],[[.5,1/6],[-.5,1/6]]];
@@ -1703,9 +1718,9 @@ function draw(now=performance.now()){
     const color=i===2?[control[0],control[1],control[2],control[3]*(1-playMorph)]:control;
     if(color[3]>0)line(cx+mix(from[0],target[0][0])*iconSpan,cy+mix(from[1],target[0][1])*iconSpan,
       cx+mix(to[0],target[1][0])*iconSpan,cy+mix(to[1],target[1][1])*iconSpan,
-      params.playIconStroke*iconScale,color);
+      playSizing.stroke*iconScale,color);
   }
-  positionButton(playButton,cx,cy,Math.max(44,centerR*.6),Math.max(44,centerR*.6));
+  positionButton(playButton,cx,cy,playSizing.hit,playSizing.hit);
   sideButtons.forEach((b,i)=>{
     const {offsetX,width}=sideLayout[i],profile=sideProfiles[i];
     const angle=Math.PI/2-offsetX/sideR;
@@ -1717,7 +1732,7 @@ function draw(now=performance.now()){
     positionButton(b,cx+Math.cos(angle)*(hitR-sag/2),cy+Math.sin(angle)*(hitR-sag/2),
       width,Math.max(44,profile.ascent+profile.descent+sag+8),angle-Math.PI/2);
   });
-  if(!drawCover)plainText(params.album,cx+albumCaptionX,cy+albumCaptionOffset,params.albumSize,album,Infinity,params.albumFace);
+  if(!drawCover)plainText(params.album,cx+albumCaptionX,cy+albumCaptionOffset,viewport.typeSizes.albumSize,album,Infinity,params.albumFace);
   gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
   const stride=FLOATS*4;for(const [location,size,offset] of [[locations.position,2,0],[locations.uv,2,8],[locations.color,4,16],[locations.textured,1,32]]){gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,stride,offset);}
   gl.uniform2f(locations.size,w,h);gl.uniform2f(locations.resolution,canvas.width,canvas.height);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,coverTexture);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.drawArrays(gl.TRIANGLES,0,vertices.length/FLOATS);
@@ -1728,7 +1743,7 @@ function draw(now=performance.now()){
   // Контекст alpha:false: источник RGB, поэтому копия тоже RGB.
   gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGB,0,0,canvas.width,canvas.height,0);
   gl.activeTexture(gl.TEXTURE0);vertices=[];
-  plainText(params.album,cx+albumCaptionX,cy+albumCaptionOffset,params.albumSize,album,Infinity,params.albumFace,3);
+  plainText(params.album,cx+albumCaptionX,cy+albumCaptionOffset,viewport.typeSizes.albumSize,album,Infinity,params.albumFace,3);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,vertices.length/FLOATS);
 }
 function tick(now){
@@ -3023,7 +3038,7 @@ loadFonts().catch(()=>{});
     ['gapStampsNumbers','Отметки времени → номера','зазор',gapField]
   ];
   const DESC={
-    titleSize:'Основной текст: номера треков, активное название, группа, альбом и текущий таймер. Кегль в пикселях; оси строк проходят по базовым линиям.',
+    titleSize:'Основной текст: номера треков, активное название, группа, альбом и текущий таймер. Кегль в пикселях; оси строк проходят по базовым линиям. На телефоне типографика автоматически увеличивается, десктопные значения панели сохраняются.',
     titleFace:'Начертание основного текста Helvetica Neue. Полосы пересчитываются по размерам букв.',
     metadataSize:'Дополнительный текст: неактивные названия и неподвижные отметки времени на альбоме. Кегль в пикселях.',
     sideMs:'Длительность поворота при смене трека кликом, перетаскиванием или колесом и перехода между A и B, в миллисекундах. Значение применяется целиком, без скрытого ограничения скорости скролла. Ноль делает движение мгновенным. При скролле перебор знаков использует те же начало, длительность и замедление, что и поворот кольца. Следующий шаг доступен сразу.',
